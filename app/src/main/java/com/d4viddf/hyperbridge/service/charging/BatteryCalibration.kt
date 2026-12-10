@@ -227,8 +227,9 @@ data class CalibrationProgress(
 }
 
 /**
- * Learns this device's real charge curve while the phone charges — the app-side equivalent of
- * Battery Guru's first-run calibration.
+ * Learns this device's real charge curve while the phone charges — the app-side equivalent of a
+ * first-run calibration pass, without asking the user for anything they cannot read off the
+ * phone.
  *
  * Xiaomi's table in [XiaomiChargeRates] is a good population average, but every pack ages
  * differently: a two-year-old battery takes noticeably less current at 80% than a new one. By
