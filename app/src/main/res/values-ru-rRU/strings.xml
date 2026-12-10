@@ -1631,6 +1631,9 @@
     <string name="charging_readings_voltage_value">%1$s В разряжен · %2$s В заряжен</string>
     <string name="charging_readings_charging_peak">На зарядке</string>
     <string name="charging_readings_charging_value">%1$s В, падает на %2$s В</string>
+    <string name="charging_readings_load">Потребление телефона при зарядке</string>
+    <string name="charging_readings_load_value">%1$s Вт, измерено</string>
+    <string name="charging_readings_load_early">%1$s Вт, измерение…</string>
     <string name="charging_readings_power_model">Модель энергопотребления</string>
     <string name="charging_readings_pending">Измерение…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1664,6 +1667,7 @@
     <string name="battery_setup_usage_desc">Выведено из уже записанных сеансов. Меняйте только если измеренная привычка не совпадает с реальным использованием — при интенсивной нагрузке показания шумнее, поэтому калибровка ждёт больше данных.</string>
     <string name="battery_setup_usage_measured_title">Измерено: %1$s использование</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% в час, примерно %2$s ч от полного до пустого.</string>
+    <string name="battery_setup_usage_measured_load">Во время зарядки телефон забирает %1$s Вт себе — около %2$s%% мощности зарядного устройства, остальное идёт в аккумулятор.</string>
     <string name="battery_setup_usage_measured_current">Средний ток: %1$d мА активно, %2$d мА в ожидании.</string>
     <string name="battery_setup_usage_measured_thin">Раннее измерение — класс уточнится после нескольких часов разряда.</string>
     <string name="battery_setup_usage_no_data">Сеансов разряда ещё нет, поэтому измерить нельзя. Выберите ближайший; остальное уточнится, пока приложение наблюдает за телефоном.</string>

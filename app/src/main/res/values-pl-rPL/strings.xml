@@ -1882,6 +1882,9 @@
     <string name="charging_readings_voltage_value">%1$s V pusty · %2$s V pełny</string>
     <string name="charging_readings_charging_peak">Na ładowarce</string>
     <string name="charging_readings_charging_value">%1$s V, spada o %2$s V</string>
+    <string name="charging_readings_load">Pobór telefonu przy ładowaniu</string>
+    <string name="charging_readings_load_value">%1$s W, zmierzone</string>
+    <string name="charging_readings_load_early">%1$s W, pomiar…</string>
     <string name="charging_readings_power_model">Model energii</string>
     <string name="charging_readings_pending">Pomiar…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1915,6 +1918,7 @@
     <string name="battery_setup_usage_desc">Wywnioskowane z już zapisanych sesji. Zmień tylko wtedy, gdy zmierzony nawyk nie odpowiada Twojemu faktycznemu użytkowaniu — intensywniejsze użycie daje bardziej zaszumione odczyty, dlatego kalibracja czeka na więcej dowodów.</string>
     <string name="battery_setup_usage_measured_title">Zmierzone: użycie %1$s</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% na godzinę, około %2$s h od pełna do zera.</string>
+    <string name="battery_setup_usage_measured_load">Podczas ładowania telefon zatrzymuje %1$s W dla siebie — około %2$s%% mocy ładowarki, reszta trafia do akumulatora.</string>
     <string name="battery_setup_usage_measured_current">Średni pobór: %1$d mA aktywnie, %2$d mA w uśpieniu.</string>
     <string name="battery_setup_usage_measured_thin">Wczesny odczyt — klasa ustabilizuje się po kilku kolejnych godzinach rozładowania.</string>
     <string name="battery_setup_usage_no_data">Brak zarejestrowanych sesji rozładowania, więc nie da się tego zmierzyć. Wybierz najbliższą; reszta doprecyzuje się, gdy aplikacja będzie obserwować telefon.</string>

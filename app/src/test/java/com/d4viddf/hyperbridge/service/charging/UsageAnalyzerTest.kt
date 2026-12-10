@@ -62,7 +62,7 @@ class UsageAnalyzerTest {
     }
 
     @Test
-    fun `charge sessions say nothing about usage`() {
+    fun `a charge session carries no drain rate`() {
         val charge = BatterySession(
             kind = SessionKind.CHARGE,
             startedAtMs = 0,
@@ -75,7 +75,11 @@ class UsageAnalyzerTest {
             capacityMah = 5_000,
             averageCurrentMa = 4_000.0
         )
-        assertEquals(UsageInsight.EMPTY, UsageInsight.analyze(listOf(charge, charge), 5_000))
+        val insight = UsageInsight.analyze(listOf(charge, charge), 5_000)
+        // Charging is what the island reasons about, so the session is counted — but it cannot
+        // contribute a drain rate, which only discharge can measure.
+        assertEquals(0.0, insight.drainPercentPerHour, 0.0)
+        assertEquals(0.0, insight.projectedRuntimeHours, 0.0)
     }
 
     @Test

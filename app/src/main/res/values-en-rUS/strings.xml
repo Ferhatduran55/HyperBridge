@@ -560,6 +560,9 @@
     <string name="charging_readings_voltage_value">%1$s V empty · %2$s V full</string>
     <string name="charging_readings_charging_peak">On the charger</string>
     <string name="charging_readings_charging_value">%1$s V, settles %2$s V lower</string>
+    <string name="charging_readings_load">Phone draw while charging</string>
+    <string name="charging_readings_load_value">%1$s W, measured</string>
+    <string name="charging_readings_load_early">%1$s W, measuring…</string>
     <string name="charging_readings_power_model">Power model</string>
     <string name="charging_readings_pending">Measuring…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -593,6 +596,7 @@
     <string name="battery_setup_usage_desc">Inferred from the sessions this app has already recorded. Change it only if the measured habit does not match how you really use the phone — heavier use means noisier readings, so calibration waits for more evidence before trusting them.</string>
     <string name="battery_setup_usage_measured_title">Measured: %1$s use</string>
     <string name="battery_setup_usage_measured_detail">Draining %1$s%% per hour, about %2$s h from full to empty.</string>
+    <string name="battery_setup_usage_measured_load">While charging the phone keeps %1$s W for itself — about %2$s%% of the charger output, so the rest is what reaches the pack.</string>
     <string name="battery_setup_usage_measured_current">Average draw: %1$d mA while active, %2$d mA in standby.</string>
     <string name="battery_setup_usage_measured_thin">Early read — the class firms up after a few more hours of discharge.</string>
     <string name="battery_setup_usage_no_data">No discharge sessions recorded yet, so this cannot be measured. Pick the closest match; the app will refine the rest as it observes your phone.</string>

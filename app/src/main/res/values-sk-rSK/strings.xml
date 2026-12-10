@@ -1711,6 +1711,9 @@
     <string name="charging_readings_voltage_value">%1$s V vybitý · %2$s V plný</string>
     <string name="charging_readings_charging_peak">Na nabíjačke</string>
     <string name="charging_readings_charging_value">%1$s V, klesne o %2$s V</string>
+    <string name="charging_readings_load">Odber telefónu pri nabíjaní</string>
+    <string name="charging_readings_load_value">%1$s W, namerané</string>
+    <string name="charging_readings_load_early">%1$s W, meranie…</string>
     <string name="charging_readings_power_model">Energetický model</string>
     <string name="charging_readings_pending">Meranie…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1744,6 +1747,7 @@
     <string name="battery_setup_usage_desc">Odvodené z už zaznamenaných relácií. Zmeňte len vtedy, ak nameraný zvyk nezodpovedá skutočnému používaniu — intenzívnejšie používanie dáva zašumenejšie odpočty, preto kalibrácia čaká na viac dôkazov.</string>
     <string name="battery_setup_usage_measured_title">Namerané: %1$s používanie</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% za hodinu, približne %2$s h od plného do prázdneho.</string>
+    <string name="battery_setup_usage_measured_load">Počas nabíjania si telefón nechá %1$s W pre seba — asi %2$s%% výkonu nabíjačky, zvyšok ide do batérie.</string>
     <string name="battery_setup_usage_measured_current">Priemerný odber: %1$d mA aktívne, %2$d mA v pohotovosti.</string>
     <string name="battery_setup_usage_measured_thin">Skorý odpočet — trieda sa ustáli po niekoľkých ďalších hodinách vybíjania.</string>
     <string name="battery_setup_usage_no_data">Zatiaľ nie sú zaznamenané žiadne vybíjacie relácie, takže to nemožno zmerať. Vyberte najbližšiu; zvyšok sa spresní, ako bude aplikácia sledovať telefón.</string>

@@ -129,6 +129,8 @@ class ChargingIslandController(
         calibrationLearner.configuration = batteryConfig
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
         ChargingStateResolver.voltageModel = modelFor(batteryConfig)
+        ChargingStateResolver.loadModel =
+            ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
         activeController = this
         estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
@@ -154,6 +156,8 @@ class ChargingIslandController(
                 // The voltage curve follows what this device has been measured to do, falling
                 // back to the generic shape only until the first anchors arrive.
                 ChargingStateResolver.voltageModel = modelFor(config)
+                ChargingStateResolver.loadModel =
+                    ChargingLoadModel.of(config, calibrationLearner.loadModel)
                 estimator.learnedProfile = calibrationLearner.snapshot()
                 refresh()
             }
@@ -274,6 +278,7 @@ class ChargingIslandController(
             estimator.learnedProfile = snapshot
             scope.launch { runCatching { preferences.setChargingLearnedProfile(snapshot) } }
             persistAnchorsIfNeeded()
+            refreshLoadModel()
         }
     }
 
@@ -292,6 +297,15 @@ class ChargingIslandController(
     }
 
     /** Persists the anchors once they are worth keeping, without waiting for a full charge. */
+    /**
+     * Publishes the learned charging draw to the resolver as soon as it is measured, so the watts
+     * shown and the rate mirror the split within a few readings rather than at the next restart.
+     */
+    private fun refreshLoadModel() {
+        val model = ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
+        ChargingStateResolver.loadModel = model
+    }
+
     private fun persistAnchorsIfNeeded() {
         val anchors = calibrationLearner.voltageAnchors
         if (!anchors.hasChargingFull && !anchors.hasRestingPair) return
@@ -353,6 +367,8 @@ class ChargingIslandController(
             chargingFullVolts = anchors.chargingFullVolts,
             sagVolts = anchors.restingSagVolts,
             voltageSamples = anchors.samples,
+            chargingDrawWatts = calibrationLearner.loadModel.drawWatts,
+            chargingDrawSamples = calibrationLearner.loadModel.samples,
             powerProfileConstants = powerProfileConstants
         )
     }
@@ -374,7 +390,11 @@ class ChargingIslandController(
             lastMeasuredCapacityMah = estimate?.takeIf {
                 BatteryCapacityEstimator.confidence(snapshot.sessions) >= MEASURED_CAPACITY_MIN_CONFIDENCE
             }
-            lastUsageInsight = UsageInsight.analyze(snapshot.sessions, batteryConfig.effectiveCapacityMah)
+            lastUsageInsight = UsageInsight.analyze(
+                snapshot.sessions,
+                batteryConfig.effectiveCapacityMah,
+                calibrationLearner.loadModel
+            )
         }
     }
 

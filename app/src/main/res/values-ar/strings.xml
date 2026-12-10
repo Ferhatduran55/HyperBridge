@@ -669,6 +669,9 @@ Hyper Bridge</string>
     <string name="charging_readings_voltage_value">%1$s فولت فارغ · %2$s فولت ممتلئ</string>
     <string name="charging_readings_charging_peak">على الشاحن</string>
     <string name="charging_readings_charging_value">%1$s فولت، ينخفض %2$s فولت</string>
+    <string name="charging_readings_load">استهلاك الهاتف أثناء الشحن</string>
+    <string name="charging_readings_load_value">%1$s واط، مقيس</string>
+    <string name="charging_readings_load_early">%1$s واط، جارٍ القياس…</string>
     <string name="charging_readings_power_model">نموذج الطاقة</string>
     <string name="charging_readings_pending">جارٍ القياس…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -702,6 +705,7 @@ Hyper Bridge</string>
     <string name="battery_setup_usage_desc">مستنتج من الجلسات المسجلة بالفعل. غيّره فقط إذا كانت العادة المقيسة لا تطابق استخدامك الفعلي — الاستخدام المكثف يعطي قراءات أكثر تشويشًا، لذا تنتظر المعايرة مزيدًا من الأدلة.</string>
     <string name="battery_setup_usage_measured_title">مقيس: استخدام %1$s</string>
     <string name="battery_setup_usage_measured_detail">استهلاك %1$s%% في الساعة، نحو %2$s ساعة من ممتلئ إلى فارغ.</string>
+    <string name="battery_setup_usage_measured_load">أثناء الشحن يحتفظ الهاتف بـ %1$s واط لنفسه — نحو %2$s%% من خرج الشاحن، والباقي يصل إلى البطارية.</string>
     <string name="battery_setup_usage_measured_current">السحب المتوسط: %1$d مللي أمبير أثناء النشاط، %2$d مللي أمبير في الخمول.</string>
     <string name="battery_setup_usage_measured_thin">قراءة مبكرة — تتضح الفئة بعد ساعات تفريغ إضافية.</string>
     <string name="battery_setup_usage_no_data">لا توجد جلسات تفريغ مسجلة بعد، لذا لا يمكن القياس. اختر الأقرب؛ سيتحسن الباقي بينما يراقب التطبيق هاتفك.</string>

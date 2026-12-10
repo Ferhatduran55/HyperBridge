@@ -256,6 +256,15 @@ class ChargeProfileLearner(
         private set
 
     /**
+     * Power the phone itself uses while charging, measured as the difference between what the
+     * charger supplies and what the pack receives. Only meaningful with a cable connected, which
+     * is the only state this feature ever reasons about.
+     */
+    @Volatile
+    var loadModel: ChargingLoadModel = ChargingLoadModel.DEFAULT
+        private set
+
+    /**
      * What the user told us on first run. It does not just decorate the UI: the capacity the
      * estimator divides by, and how much evidence a band needs before it is believed, both come
      * from here.
@@ -320,6 +329,18 @@ class ChargeProfileLearner(
             band.dischargeSamples++
             band.updatedAtMs = sample.timestampMs
             return
+        }
+
+        // What the phone keeps for itself: input power minus the power entering the pack. Both
+        // figures are already known here, so this costs one subtraction per reading.
+        val voltFactor = sample.voltageMillivolts.takeIf { it > 0 }?.let {
+            if (it < 20) it.toDouble() else it / 1000.0
+        }
+        if (voltFactor != null && sample.powerMaxWatts > 0) {
+            loadModel = loadModel.observe(
+                chargerWatts = sample.powerMaxWatts.toDouble(),
+                netWatts = current / 1000.0 * voltFactor
+            )
         }
 
         val band = bands.getOrPut(ChargerBand.of(sample).key()) { MutableBand(ChargerBand.of(sample)) }
@@ -425,6 +446,7 @@ class ChargeProfileLearner(
         bands.clear()
         deviceCapacityMah = 0
         voltageAnchors = VoltageAnchors.EMPTY
+        loadModel = ChargingLoadModel.DEFAULT
     }
 
     private fun MutableBand.toProfile(): LearnedBandProfile {

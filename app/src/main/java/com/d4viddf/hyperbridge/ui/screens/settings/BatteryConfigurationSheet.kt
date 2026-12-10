@@ -322,6 +322,22 @@ fun BatteryConfigurationSheet(
                                     ),
                                     style = MaterialTheme.typography.bodySmall
                                 )
+                                if (insight.chargingDrawWatts > 0.0) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.battery_setup_usage_measured_load,
+                                            insight.drawLabel,
+                                            String.format(
+                                                java.util.Locale.US,
+                                                "%.0f",
+                                                insight.chargingOverhead * 100
+                                            )
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 if (insight.activeDrawMa > 0 || insight.standbyDrawMa > 0) {
                                     Spacer(Modifier.height(4.dp))
                                     Text(

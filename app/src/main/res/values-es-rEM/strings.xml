@@ -1009,6 +1009,9 @@
     <string name="charging_readings_voltage_value">%1$s V vacío · %2$s V lleno</string>
     <string name="charging_readings_charging_peak">Con el cargador</string>
     <string name="charging_readings_charging_value">%1$s V, baja %2$s V</string>
+    <string name="charging_readings_load">Consumo del teléfono al cargar</string>
+    <string name="charging_readings_load_value">%1$s W, medido</string>
+    <string name="charging_readings_load_early">%1$s W, midiendo…</string>
     <string name="charging_readings_power_model">Modelo de energía</string>
     <string name="charging_readings_pending">Midiendo…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1042,6 +1045,7 @@
     <string name="battery_setup_usage_desc">Deducido de las sesiones ya registradas. Cámbialo solo si el hábito medido no coincide con tu uso real: un uso más intenso da lecturas más ruidosas, por eso la calibración espera más pruebas.</string>
     <string name="battery_setup_usage_measured_title">Medido: uso %1$s</string>
     <string name="battery_setup_usage_measured_detail">Consume %1$s%% por hora, unas %2$s h de lleno a vacío.</string>
+    <string name="battery_setup_usage_measured_load">Mientras carga, el teléfono retiene %1$s W para sí — cerca del %2$s%% de la salida del cargador; el resto llega a la batería.</string>
     <string name="battery_setup_usage_measured_current">Consumo medio: %1$d mA activo, %2$d mA en reposo.</string>
     <string name="battery_setup_usage_measured_thin">Lectura temprana — la clase se afianza tras unas horas más de descarga.</string>
     <string name="battery_setup_usage_no_data">Aún no hay sesiones de descarga, así que no se puede medir. Elige la más cercana; el resto se afina mientras la app observa tu teléfono.</string>

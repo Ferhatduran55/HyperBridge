@@ -1623,6 +1623,9 @@
     <string name="charging_readings_voltage_value">%1$s V leer · %2$s V voll</string>
     <string name="charging_readings_charging_peak">Am Ladegerät</string>
     <string name="charging_readings_charging_value">%1$s V, fällt um %2$s V</string>
+    <string name="charging_readings_load">Eigener Verbrauch beim Laden</string>
+    <string name="charging_readings_load_value">%1$s W, gemessen</string>
+    <string name="charging_readings_load_early">%1$s W, wird gemessen…</string>
     <string name="charging_readings_power_model">Energiemodell</string>
     <string name="charging_readings_pending">Wird gemessen…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1656,6 +1659,7 @@
     <string name="battery_setup_usage_desc">Aus den bereits erfassten Sitzungen abgeleitet. Ändere es nur, wenn das gemessene Verhalten nicht zu deiner Nutzung passt — intensivere Nutzung bedeutet unruhigere Messwerte, deshalb wartet die Kalibrierung auf mehr Belege.</string>
     <string name="battery_setup_usage_measured_title">Gemessen: %1$s Nutzung</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% Entladung pro Stunde, etwa %2$s h von voll bis leer.</string>
+    <string name="battery_setup_usage_measured_load">Beim Laden behält das Telefon %1$s W für sich — etwa %2$s%% der Ladeleistung, der Rest erreicht den Akku.</string>
     <string name="battery_setup_usage_measured_current">Durchschnitt: %1$d mA aktiv, %2$d mA im Standby.</string>
     <string name="battery_setup_usage_measured_thin">Frühe Messung — die Klasse festigt sich nach einigen weiteren Stunden Entladung.</string>
     <string name="battery_setup_usage_no_data">Noch keine Entladesitzungen erfasst, daher nicht messbar. Wähle das Nächste; der Rest wird verfeinert, während die App dein Telefon beobachtet.</string>

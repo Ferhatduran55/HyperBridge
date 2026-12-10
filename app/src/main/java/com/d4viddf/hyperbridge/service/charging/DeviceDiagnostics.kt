@@ -33,6 +33,9 @@ data class DeviceReadings(
     val sagVolts: Double = 0.0,
     /** Readings behind the anchors. */
     val voltageSamples: Int = 0,
+    /** Smoothed power the phone keeps for itself while charging, and the samples behind it. */
+    val chargingDrawWatts: Double = 0.0,
+    val chargingDrawSamples: Int = 0,
     /** `PowerProfile` constants the platform exposes, in mW, as name/value pairs. */
     val powerProfileConstants: List<Pair<String, Int>> = emptyList()
 ) {

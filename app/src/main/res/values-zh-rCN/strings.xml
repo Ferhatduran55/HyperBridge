@@ -1934,6 +1934,9 @@
     <string name="charging_readings_voltage_value">空电 %1$s V · 满电 %2$s V</string>
     <string name="charging_readings_charging_peak">充电时</string>
     <string name="charging_readings_charging_value">%1$s V，回落 %2$s V</string>
+    <string name="charging_readings_load">充电时手机自身功耗</string>
+    <string name="charging_readings_load_value">%1$s W，已实测</string>
+    <string name="charging_readings_load_early">%1$s W，测量中…</string>
     <string name="charging_readings_power_model">功耗模型</string>
     <string name="charging_readings_pending">测量中…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1967,6 +1970,7 @@
     <string name="battery_setup_usage_desc">根据已记录的会话推断。仅当实测习惯与你的真实用法不符时才修改——使用越重，读数越嘈杂，因此校准会等待更多证据。</string>
     <string name="battery_setup_usage_measured_title">实测：%1$s 使用</string>
     <string name="battery_setup_usage_measured_detail">每小时 %1$s%%，从满电到空电约 %2$s 小时。</string>
+    <string name="battery_setup_usage_measured_load">充电时手机自身占用 %1$s W——约为充电器输出的 %2$s%%，其余部分才进入电池。</string>
     <string name="battery_setup_usage_measured_current">平均功耗：活跃时 %1$d mA，待机时 %2$d mA。</string>
     <string name="battery_setup_usage_measured_thin">早期读数——再经过几小时放电后分类会稳定下来。</string>
     <string name="battery_setup_usage_no_data">尚未记录放电会话，因此无法测量。请选择最接近的一项；其余部分会随着应用观察你的手机而细化。</string>

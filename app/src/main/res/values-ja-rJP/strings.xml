@@ -566,6 +566,9 @@
     <string name="charging_readings_voltage_value">空 %1$s V · 満充電 %2$s V</string>
     <string name="charging_readings_charging_peak">充電中</string>
     <string name="charging_readings_charging_value">%1$s V、%2$s V 低下</string>
+    <string name="charging_readings_load">充電中の端末消費電力</string>
+    <string name="charging_readings_load_value">%1$s W（実測）</string>
+    <string name="charging_readings_load_early">%1$s W（測定中…）</string>
     <string name="charging_readings_power_model">電力モデル</string>
     <string name="charging_readings_pending">測定中…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -599,6 +602,7 @@
     <string name="battery_setup_usage_desc">すでに記録されたセッションから推定しています。実際の使い方と合わない場合のみ変更してください — 重い使い方ほど測定値が乱れるため、キャリブレーションはより多くの証拠を待ちます。</string>
     <string name="battery_setup_usage_measured_title">実測: %1$s 利用</string>
     <string name="battery_setup_usage_measured_detail">1 時間あたり %1$s%%、満充電から空まで約 %2$s 時間。</string>
+    <string name="battery_setup_usage_measured_load">充電中、端末は %1$s W を自分で消費します — 充電器出力の約 %2$s%% で、残りがバッテリーに届きます。</string>
     <string name="battery_setup_usage_measured_current">平均消費: 使用中 %1$d mA、待機中 %2$d mA。</string>
     <string name="battery_setup_usage_measured_thin">初期の測定 — さらに数時間放電すると分類が固まります。</string>
     <string name="battery_setup_usage_no_data">放電セッションがまだないため測定できません。最も近いものを選んでください。残りは端末を観測しながら精度が上がります。</string>

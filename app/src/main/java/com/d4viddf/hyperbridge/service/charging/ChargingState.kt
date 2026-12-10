@@ -53,6 +53,13 @@ object ChargingStateResolver {
      */
     @Volatile
     var voltageModel: BatteryVoltageModel = BatteryVoltageModel.DEFAULT
+
+    /**
+     * What the phone itself draws while charging. Subtracted from the charger's rating so the
+     * estimate describes the power reaching the pack, not the power leaving the charger.
+     */
+    @Volatile
+    var loadModel: ChargingLoadModel = ChargingLoadModel.DEFAULT
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
     private const val STATUS_CHARGING = 2
     private const val STATUS_FULL = 5
@@ -112,10 +119,16 @@ object ChargingStateResolver {
                 negotiatedMaxWatts = negotiatedMax
             )
         } else null
+        // The charger's rating is an input figure, not a pack figure. Discounting the phone's own
+        // draw turns it into what the battery actually receives.
+        fun toPack(watts: Int?): Int? = watts?.let {
+            val net = loadModel.netWatts(it.toDouble()).roundToInt()
+            net.coerceAtLeast(1)
+        }
         val resolvedWatts = if (charging) {
             when (speedMode) {
-                ChargingSpeedMode.MAX_NEGOTIATED -> negotiatedMax ?: liveWatts
-                ChargingSpeedMode.REAL_TIME -> liveWatts ?: negotiatedMax
+                ChargingSpeedMode.MAX_NEGOTIATED -> toPack(negotiatedMax ?: liveWatts)
+                ChargingSpeedMode.REAL_TIME -> toPack(liveWatts ?: negotiatedMax)
             }
         } else null
         val remainingMillis = if (charging) {

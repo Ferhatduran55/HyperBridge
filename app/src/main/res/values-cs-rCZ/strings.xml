@@ -1631,6 +1631,9 @@
     <string name="charging_readings_voltage_value">%1$s V vybitý · %2$s V plný</string>
     <string name="charging_readings_charging_peak">Na nabíječce</string>
     <string name="charging_readings_charging_value">%1$s V, klesne o %2$s V</string>
+    <string name="charging_readings_load">Odběr telefonu při nabíjení</string>
+    <string name="charging_readings_load_value">%1$s W, naměřeno</string>
+    <string name="charging_readings_load_early">%1$s W, měření…</string>
     <string name="charging_readings_power_model">Energetický model</string>
     <string name="charging_readings_pending">Měření…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1664,6 +1667,7 @@
     <string name="battery_setup_usage_desc">Odvozeno z již zaznamenaných relací. Změňte jen tehdy, když naměřený zvyk neodpovídá skutečnému používání — intenzivnější použití dává zašuměnější odečty, proto kalibrace čeká na více důkazů.</string>
     <string name="battery_setup_usage_measured_title">Naměřeno: %1$s použití</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% za hodinu, zhruba %2$s h od plného do prázdného.</string>
+    <string name="battery_setup_usage_measured_load">Během nabíjení si telefon nechá %1$s W pro sebe — asi %2$s%% výkonu nabíječky, zbytek jde do baterie.</string>
     <string name="battery_setup_usage_measured_current">Průměrný odběr: %1$d mA aktivně, %2$d mA v pohotovosti.</string>
     <string name="battery_setup_usage_measured_thin">Raný odečet — třída se ustálí po několika dalších hodinách vybíjení.</string>
     <string name="battery_setup_usage_no_data">Zatím nejsou zaznamenané žádné vybíjecí relace, takže to nelze změřit. Vyberte nejbližší; zbytek se zpřesní, jak aplikace bude telefon sledovat.</string>

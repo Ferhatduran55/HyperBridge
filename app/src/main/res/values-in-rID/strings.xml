@@ -1870,6 +1870,9 @@
     <string name="charging_readings_voltage_value">%1$s V kosong · %2$s V penuh</string>
     <string name="charging_readings_charging_peak">Saat di pengisi daya</string>
     <string name="charging_readings_charging_value">%1$s V, turun %2$s V</string>
+    <string name="charging_readings_load">Konsumsi ponsel saat mengisi daya</string>
+    <string name="charging_readings_load_value">%1$s W, terukur</string>
+    <string name="charging_readings_load_early">%1$s W, mengukur…</string>
     <string name="charging_readings_power_model">Model daya</string>
     <string name="charging_readings_pending">Mengukur…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1903,6 +1906,7 @@
     <string name="battery_setup_usage_desc">Disimpulkan dari sesi yang sudah tercatat. Ubah hanya jika kebiasaan terukur tidak sesuai pemakaian nyata Anda — pemakaian lebih berat membuat pembacaan lebih berisik, jadi kalibrasi menunggu lebih banyak bukti.</string>
     <string name="battery_setup_usage_measured_title">Terukur: pemakaian %1$s</string>
     <string name="battery_setup_usage_measured_detail">Menguras %1$s%% per jam, sekitar %2$s jam dari penuh ke kosong.</string>
+    <string name="battery_setup_usage_measured_load">Saat mengisi daya ponsel menyimpan %1$s W untuk dirinya — sekitar %2$s%% dari keluaran pengisi daya, sisanya masuk ke baterai.</string>
     <string name="battery_setup_usage_measured_current">Rata-rata: %1$d mA saat aktif, %2$d mA saat siaga.</string>
     <string name="battery_setup_usage_measured_thin">Pembacaan awal — kelasnya memantap setelah beberapa jam pengosongan lagi.</string>
     <string name="battery_setup_usage_no_data">Belum ada sesi pengosongan tercatat, jadi ini tidak bisa diukur. Pilih yang paling mendekati; sisanya diperbaiki saat app mengamati ponsel Anda.</string>

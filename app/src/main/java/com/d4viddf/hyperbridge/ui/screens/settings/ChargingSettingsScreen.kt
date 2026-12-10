@@ -925,6 +925,22 @@ private fun DeviceReadingsCard(
                     )
                 )
             }
+            if (readings.chargingDrawWatts > 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_load),
+                    value = if (readings.chargingDrawSamples >= com.d4viddf.hyperbridge.service.charging.ChargingLoadModel.MIN_SAMPLES) {
+                        stringResource(
+                            R.string.charging_readings_load_value,
+                            String.format(java.util.Locale.US, "%.1f", readings.chargingDrawWatts)
+                        )
+                    } else {
+                        stringResource(
+                            R.string.charging_readings_load_early,
+                            String.format(java.util.Locale.US, "%.1f", readings.chargingDrawWatts)
+                        )
+                    }
+                )
+            }
             if (readings.powerProfileConstants.isNotEmpty()) {
                 ReadingRow(
                     label = stringResource(R.string.charging_readings_power_model),

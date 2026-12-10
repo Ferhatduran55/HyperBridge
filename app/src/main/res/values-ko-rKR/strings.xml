@@ -1870,6 +1870,9 @@
     <string name="charging_readings_voltage_value">방전 %1$s V · 만충 %2$s V</string>
     <string name="charging_readings_charging_peak">충전 중</string>
     <string name="charging_readings_charging_value">%1$s V, %2$s V 하락</string>
+    <string name="charging_readings_load">충전 중 기기 소비 전력</string>
+    <string name="charging_readings_load_value">%1$s W, 측정됨</string>
+    <string name="charging_readings_load_early">%1$s W, 측정 중…</string>
     <string name="charging_readings_power_model">전력 모델</string>
     <string name="charging_readings_pending">측정 중…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1903,6 +1906,7 @@
     <string name="battery_setup_usage_desc">이미 기록된 세션에서 추론했습니다. 측정된 습관이 실제 사용과 다를 때만 바꾸세요 — 사용이 많을수록 측정값이 흔들리므로 보정은 더 많은 증거를 기다립니다.</string>
     <string name="battery_setup_usage_measured_title">측정됨: %1$s 사용</string>
     <string name="battery_setup_usage_measured_detail">시간당 %1$s%%, 완충에서 방전까지 약 %2$s시간.</string>
+    <string name="battery_setup_usage_measured_load">충전 중 기기는 %1$s W를 자체적으로 사용합니다 — 충전기 출력의 약 %2$s%%이며 나머지가 배터리로 들어갑니다.</string>
     <string name="battery_setup_usage_measured_current">평균 소비: 사용 중 %1$d mA, 대기 중 %2$d mA.</string>
     <string name="battery_setup_usage_measured_thin">초기 측정 — 몇 시간 더 방전하면 분류가 확정됩니다.</string>
     <string name="battery_setup_usage_no_data">아직 방전 세션이 없어 측정할 수 없습니다. 가장 가까운 값을 선택하세요. 나머지는 앱이 기기를 관찰하면서 정교해집니다.</string>

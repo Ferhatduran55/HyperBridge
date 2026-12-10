@@ -1874,6 +1874,9 @@
     <string name="charging_readings_voltage_value">%1$s V üresen · %2$s V tele</string>
     <string name="charging_readings_charging_peak">Töltőn</string>
     <string name="charging_readings_charging_value">%1$s V, %2$s V-tal esik</string>
+    <string name="charging_readings_load">A telefon fogyasztása töltés közben</string>
+    <string name="charging_readings_load_value">%1$s W, mérve</string>
+    <string name="charging_readings_load_early">%1$s W, mérés…</string>
     <string name="charging_readings_power_model">Energiamodell</string>
     <string name="charging_readings_pending">Mérés…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1907,6 +1910,7 @@
     <string name="battery_setup_usage_desc">A már rögzített munkamenetekből következtetve. Csak akkor módosítsd, ha a mért szokás nem egyezik a valós használatoddal — az intenzívebb használat zajosabb méréseket ad, ezért a kalibráció több bizonyítékra vár.</string>
     <string name="battery_setup_usage_measured_title">Mérve: %1$s használat</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% óránként, körülbelül %2$s óra tele-től üresig.</string>
+    <string name="battery_setup_usage_measured_load">Töltés közben a telefon %1$s W-ot tart meg magának — a töltő teljesítményének mintegy %2$s%%-át, a többi jut az akkuba.</string>
     <string name="battery_setup_usage_measured_current">Átlagos fogyasztás: %1$d mA aktívan, %2$d mA készenlétben.</string>
     <string name="battery_setup_usage_measured_thin">Korai mérés — az osztály néhány további kisütési óra után szilárdul meg.</string>
     <string name="battery_setup_usage_no_data">Még nincs rögzített kisütési munkamenet, ezért nem mérhető. Válaszd a legközelebbit; a többit az alkalmazás a telefonod megfigyelésével finomítja.</string>

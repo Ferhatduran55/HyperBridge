@@ -1874,6 +1874,9 @@
     <string name="charging_readings_voltage_value">%1$s V vide · %2$s V plein</string>
     <string name="charging_readings_charging_peak">Sur le chargeur</string>
     <string name="charging_readings_charging_value">%1$s V, retombe de %2$s V</string>
+    <string name="charging_readings_load">Consommation du téléphone en charge</string>
+    <string name="charging_readings_load_value">%1$s W, mesuré</string>
+    <string name="charging_readings_load_early">%1$s W, mesure…</string>
     <string name="charging_readings_power_model">Modèle d’énergie</string>
     <string name="charging_readings_pending">Mesure…</string>
     <string name="battery_setup_title">Battery setup</string>
@@ -1907,6 +1910,7 @@
     <string name="battery_setup_usage_desc">Déduit des sessions déjà enregistrées. Ne le changez que si l’habitude mesurée ne correspond pas à votre usage réel — un usage plus intensif donne des mesures plus bruitées, c’est pourquoi la calibration attend plus de preuves.</string>
     <string name="battery_setup_usage_measured_title">Mesuré : usage %1$s</string>
     <string name="battery_setup_usage_measured_detail">%1$s%% par heure, environ %2$s h de plein à vide.</string>
+    <string name="battery_setup_usage_measured_load">Pendant la charge, le téléphone garde %1$s W pour lui — environ %2$s%% de la sortie du chargeur, le reste atteint la batterie.</string>
     <string name="battery_setup_usage_measured_current">Consommation moyenne : %1$d mA en activité, %2$d mA en veille.</string>
     <string name="battery_setup_usage_measured_thin">Mesure précoce — la classe se précise après quelques heures de décharge.</string>
     <string name="battery_setup_usage_no_data">Aucune session de décharge enregistrée, donc impossible à mesurer. Choisissez la plus proche ; le reste s’affine à mesure que l’app observe votre téléphone.</string>
