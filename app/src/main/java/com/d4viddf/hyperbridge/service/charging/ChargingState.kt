@@ -45,6 +45,13 @@ data class ChargingState(
 }
 
 object ChargingStateResolver {
+
+    /**
+     * Voltage curve used whenever a voltage reading is missing or implausible. Set from the
+     * user's battery configuration so the maths follows the real pack instead of a fixed guess.
+     */
+    @Volatile
+    var voltageModel: BatteryVoltageModel = BatteryVoltageModel.DEFAULT
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
     private const val STATUS_CHARGING = 2
     private const val STATUS_FULL = 5
@@ -173,7 +180,10 @@ object ChargingStateResolver {
         quickChargeType: Int = 0
     ): Double {
         val capacity = capacityMah.takeIf { it in 2_000..15_000 } ?: 5_000
-        val cellVolts = (normalizedVolts(voltageMillivolts) ?: 3.85).takeIf { it in 3.0..4.65 } ?: 3.85
+        // Voltage at this charge level, from the modelled curve: a pack at 100 % is not at its
+        // nominal voltage, and using 3.85 V everywhere biased the rate by up to ~15 %.
+        val cellVolts = normalizedVolts(voltageMillivolts)
+            ?: voltageModel.expectedVolts(percent.toDouble())
         if (watts != null && watts > 0) {
             val milliamps = watts * 1000.0 / cellVolts
             return milliamps / capacity * 100.0 / 60.0
@@ -286,7 +296,10 @@ object ChargingStateResolver {
             quickChargeType = quickChargeType
         )
 
-        val volts = normalizedVolts(voltageMillivolts) ?: 4.0
+        // Prefer the measured pack voltage, fall back to the curve's expectation for this level
+        // rather than to a single flat figure.
+        val volts = normalizedVolts(voltageMillivolts)
+            ?: voltageModel.expectedVolts(percent.toDouble())
         val currentMa = currentAmps(volts, currentNow)?.times(1000.0)
         val currentBasedRemainingMs = if (currentMa != null && currentMa >= 250.0) {
             val remainingMah = capacityMah * (remainingPercent / 100.0)

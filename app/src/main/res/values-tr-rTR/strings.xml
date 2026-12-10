@@ -1862,6 +1862,22 @@
     <string name="charging_supply_limited">Şarj cihazı yetişemiyor</string>
     <string name="charging_supply_limited_short">Yetersiz güç</string>
     <string name="battery_setup_title">Pil kurulumu</string>
+    <string name="battery_setup_step">Adım %1$d / %2$d</string>
+    <string name="battery_setup_capacity_other">Diğer kapasite</string>
+    <string name="battery_setup_capacity_range">%1$d ile %2$d mAh arasında bir değer.</string>
+    <string name="battery_setup_series_title">Seri bağlı hücreler (voltaj)</string>
+    <string name="battery_setup_series_option">%1$d seri</string>
+    <string name="battery_setup_series_detail">Nominal şarjda yaklaşık %1$s V</string>
+    <string name="battery_setup_parallel_title">Paralel bağlı diziler (kapasite)</string>
+    <string name="battery_setup_parallel_option">%1$d paralel</string>
+    <string name="battery_setup_parallel_detail">Voltaj aynı, kapasite dizilere bölünür</string>
+    <string name="battery_setup_measured_title">Ölçülen kapasite</string>
+    <string name="battery_setup_measured_desc">Bu uygulamanın pakete gerçekten giren miktar olarak gözlemlediği değer. Burada kaydırıcı yok — bu bir ölçüm ve tahminin yerini alır.</string>
+    <string name="battery_setup_measured_value">%1$d mAh ölçüldü</string>
+    <string name="battery_setup_measured_none">Henüz ölçülmedi — bir kez şarj edip geri dönün.</string>
+    <string name="battery_setup_health_detail">Orijinal kapasitenin yaklaşık %1$d%% kadarı</string>
+    <string name="battery_setup_health_unknown">Sağlık ilk tam şarjdan sonra görünür.</string>
+    <string name="battery_setup_usage_evidence">Yaklaşık %1$d okumadan sonra veriye güvenir</string>
     <string name="battery_setup_skip">Atla</string>
     <string name="battery_setup_next">İleri</string>
     <string name="battery_setup_back">Geri</string>
@@ -1871,11 +1887,7 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_cells_title">Hücreler nasıl bağlı?</string>
     <string name="battery_setup_cells_desc">Çoğu telefon tek hücre kullanır. Bazıları iki hücreyi seri (yüksek voltaj) veya paralel (yüksek kapasite) bağlar.</string>
-    <string name="battery_setup_series">%1$d seri</string>
-    <string name="battery_setup_parallel">%1$d paralel</string>
-    <string name="battery_setup_pack_summary">Paket: %1$d mAh, yaklaşık %2$.1f V</string>
-    <string name="battery_setup_rated_title">Sıfırken etiket kapasitesi</string>
-    <string name="battery_setup_rated_desc">Yalnızca pilin ne kadar yaşlandığını hesaplamak için kullanılır. Emin değilseniz yukarıdaki kapasiteye eşit bırakın.</string>
+    <string name="battery_setup_pack_summary">Paket: %1$d mAh, yaklaşık %2$s V</string>
     <string name="battery_setup_health_hint">Tahmini sağlık: orijinal kapasitenin yaklaşık %%%1$d kadarı</string>
     <string name="battery_setup_usage_title">Telefonu nasıl kullanıyorsunuz?</string>
     <string name="battery_setup_usage_desc">Ağır kullanım daha gürültülü ölçüm demektir; kalibrasyon güvenmek için daha fazla veri bekler.</string>
@@ -1886,5 +1898,4 @@
     <string name="battery_setup_run_desc">Kapasite, hücre düzeni ve kullanım. Birkaç saniye sürer ve aşağıdaki tüm değerleri belirgin biçimde iyileştirir.</string>
     <string name="battery_setup_recalibrate">Yeniden ayarla</string>
     <string name="battery_setup_health">Pil sağlığı</string>
-    <string name="battery_setup_health_value">%%%1$d</string>
 </resources>

@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.d4viddf.hyperbridge.R
 import com.d4viddf.hyperbridge.data.AppPreferences
+import com.d4viddf.hyperbridge.data.battery.BatteryStatsRange
 import com.d4viddf.hyperbridge.data.battery.BatteryStatsRepository
 import com.d4viddf.hyperbridge.data.db.AppDatabase
 import com.d4viddf.hyperbridge.data.theme.ThemeRepository
@@ -120,6 +121,7 @@ class ChargingIslandController(
         plan = preferences.getChargingPerformancePlanSync()
         batteryConfig = preferences.getChargingBatteryConfigSync()
         calibrationLearner.configuration = batteryConfig
+        ChargingStateResolver.voltageModel = BatteryVoltageModel.of(batteryConfig)
         activeController = this
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
         estimator.learnedProfile = calibrationLearner.snapshot()
@@ -143,6 +145,9 @@ class ChargingIslandController(
             preferences.chargingBatteryConfigFlow.collectLatest { config ->
                 batteryConfig = config
                 calibrationLearner.configuration = config
+                // The voltage curve follows the pack the user described, so W -> mA and the
+                // energy maths stop assuming one flat cell voltage.
+                ChargingStateResolver.voltageModel = BatteryVoltageModel.of(config)
                 estimator.learnedProfile = calibrationLearner.snapshot()
                 refresh()
             }
@@ -284,6 +289,21 @@ class ChargingIslandController(
     private suspend fun persist(session: BatterySession) {
         if (!statsEnabled) return
         runCatching { statsRepository.record(session) }
+        refreshMeasuredCapacity()
+    }
+
+    /**
+     * Re-derives the true pack capacity from the recorded sessions. Cheap (a range query and some
+     * arithmetic) and only runs when a session closes, so it costs nothing in steady state.
+     */
+    private suspend fun refreshMeasuredCapacity() {
+        runCatching {
+            val snapshot = statsRepository.snapshot(BatteryStatsRange.MONTH)
+            val estimate = BatteryCapacityEstimator.estimate(snapshot.sessions)
+            lastMeasuredCapacityMah = estimate?.takeIf {
+                BatteryCapacityEstimator.confidence(snapshot.sessions) >= MEASURED_CAPACITY_MIN_CONFIDENCE
+            }
+        }
     }
 
     private fun registerReceiver() {
@@ -642,6 +662,14 @@ class ChargingIslandController(
         var lastConfiguration: BatteryConfiguration = BatteryConfiguration.DEFAULT
             private set
 
+        /**
+         * Capacity actually measured from this device's own sessions, in mAh, or null until there
+         * is enough evidence. The setup flow offers it instead of asking the user to guess.
+         */
+        @Volatile
+        var lastMeasuredCapacityMah: Int? = null
+            private set
+
         /** Set while a live controller is running so the settings screen can reset it. */
         @Volatile
         private var activeController: ChargingIslandController? = null
@@ -664,6 +692,12 @@ class ChargingIslandController(
 
         /** Persist the learned curve roughly once a minute at a 1 Hz poll rate. */
         private const val PROFILE_WRITE_INTERVAL = 60
+
+        /**
+         * A capacity measurement is only published once the evidence behind it is decent; below
+         * this the shown figure would move around more than it informs.
+         */
+        private const val MEASURED_CAPACITY_MIN_CONFIDENCE = 0.45
 
         private const val ACTION_QUICK_CHARGE_TYPE = "miui.intent.action.ACTION_QUICK_CHARGE_TYPE"
         private const val EXTRA_POWER_MAX = "miui.intent.extra.POWER_MAX"

@@ -1922,6 +1922,22 @@
     <string name="charging_supply_limited">Charger can\'t keep up</string>
     <string name="charging_supply_limited_short">Insufficient power</string>
     <string name="battery_setup_title">Battery setup</string>
+    <string name="battery_setup_step">第 %1$d 步，共 %2$d 步</string>
+    <string name="battery_setup_capacity_other">其他容量</string>
+    <string name="battery_setup_capacity_range">%1$d 至 %2$d mAh 之间的任意值。</string>
+    <string name="battery_setup_series_title">串联电芯（电压）</string>
+    <string name="battery_setup_series_option">%1$d 串</string>
+    <string name="battery_setup_series_detail">额定充电时约 %1$s V</string>
+    <string name="battery_setup_parallel_title">并联组（容量）</string>
+    <string name="battery_setup_parallel_option">%1$d 并</string>
+    <string name="battery_setup_parallel_detail">电压相同，容量分配到各组</string>
+    <string name="battery_setup_measured_title">实测容量</string>
+    <string name="battery_setup_measured_desc">本应用实际观察到的充入电池的电量。这里没有滑块——这是测量值，用来取代估算。</string>
+    <string name="battery_setup_measured_value">已观测到 %1$d mAh</string>
+    <string name="battery_setup_measured_none">尚未测量——充电一次后再回来。</string>
+    <string name="battery_setup_health_detail">约为原始容量的 %1$d%%</string>
+    <string name="battery_setup_health_unknown">首次充满后会显示健康度。</string>
+    <string name="battery_setup_usage_evidence">约 %1$d 次读数后开始信任数据</string>
     <string name="battery_setup_skip">Skip</string>
     <string name="battery_setup_next">Next</string>
     <string name="battery_setup_back">Back</string>
@@ -1931,11 +1947,7 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_cells_title">How are the cells wired?</string>
     <string name="battery_setup_cells_desc">Most phones use a single cell. Some use two in series (higher voltage) or two in parallel (more capacity).</string>
-    <string name="battery_setup_series">%1$d in series</string>
-    <string name="battery_setup_parallel">%1$d in parallel</string>
-    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$.1f V</string>
-    <string name="battery_setup_rated_title">Rated capacity when new</string>
-    <string name="battery_setup_rated_desc">Used only to work out how much the battery has aged. Leave it equal to the capacity above if you are not sure.</string>
+    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$s V</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
     <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
@@ -1946,5 +1958,4 @@
     <string name="battery_setup_run_desc">Capacity, cell layout and usage. Takes a few seconds and makes every number below noticeably more accurate.</string>
     <string name="battery_setup_recalibrate">Recalibrate</string>
     <string name="battery_setup_health">Battery health</string>
-    <string name="battery_setup_health_value">%1$d%%</string>
 </resources>

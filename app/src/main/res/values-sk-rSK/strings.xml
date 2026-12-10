@@ -1699,6 +1699,22 @@
     <string name="charging_supply_limited">Charger can\'t keep up</string>
     <string name="charging_supply_limited_short">Insufficient power</string>
     <string name="battery_setup_title">Battery setup</string>
+    <string name="battery_setup_step">Krok %1$d z %2$d</string>
+    <string name="battery_setup_capacity_other">Iná kapacita</string>
+    <string name="battery_setup_capacity_range">Ľubovoľná hodnota od %1$d do %2$d mAh.</string>
+    <string name="battery_setup_series_title">Články sériovo (napätie)</string>
+    <string name="battery_setup_series_option">%1$d sériovo</string>
+    <string name="battery_setup_series_detail">Približne %1$s V pri nominálnom nabití</string>
+    <string name="battery_setup_parallel_title">Vetvy paralelne (kapacita)</string>
+    <string name="battery_setup_parallel_option">%1$d paralelne</string>
+    <string name="battery_setup_parallel_detail">Rovnaké napätie, kapacita rozdelená medzi vetvy</string>
+    <string name="battery_setup_measured_title">Nameraná kapacita</string>
+    <string name="battery_setup_measured_desc">Čo táto aplikácia skutočne pozorovala pri vstupe do batérie. Tu nie je posuvník — je to meranie a nahrádza odhad.</string>
+    <string name="battery_setup_measured_value">Pozorovaných %1$d mAh</string>
+    <string name="battery_setup_measured_none">Zatiaľ nemerané — raz nabite a vráťte sa.</string>
+    <string name="battery_setup_health_detail">Približne %1$d%% pôvodnej kapacity</string>
+    <string name="battery_setup_health_unknown">Stav sa zobrazí po prvom plnom nabití.</string>
+    <string name="battery_setup_usage_evidence">Dôveruje údajom po asi %1$d meraniach</string>
     <string name="battery_setup_skip">Skip</string>
     <string name="battery_setup_next">Next</string>
     <string name="battery_setup_back">Back</string>
@@ -1708,11 +1724,7 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_cells_title">How are the cells wired?</string>
     <string name="battery_setup_cells_desc">Most phones use a single cell. Some use two in series (higher voltage) or two in parallel (more capacity).</string>
-    <string name="battery_setup_series">%1$d in series</string>
-    <string name="battery_setup_parallel">%1$d in parallel</string>
-    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$.1f V</string>
-    <string name="battery_setup_rated_title">Rated capacity when new</string>
-    <string name="battery_setup_rated_desc">Used only to work out how much the battery has aged. Leave it equal to the capacity above if you are not sure.</string>
+    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$s V</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
     <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
@@ -1723,5 +1735,4 @@
     <string name="battery_setup_run_desc">Capacity, cell layout and usage. Takes a few seconds and makes every number below noticeably more accurate.</string>
     <string name="battery_setup_recalibrate">Recalibrate</string>
     <string name="battery_setup_health">Battery health</string>
-    <string name="battery_setup_health_value">%1$d%%</string>
 </resources>

@@ -1619,6 +1619,22 @@
     <string name="charging_supply_limited">Charger can\'t keep up</string>
     <string name="charging_supply_limited_short">Insufficient power</string>
     <string name="battery_setup_title">Battery setup</string>
+    <string name="battery_setup_step">Крок %1$d з %2$d</string>
+    <string name="battery_setup_capacity_other">Інша ємність</string>
+    <string name="battery_setup_capacity_range">Будь-яке значення від %1$d до %2$d мА·год.</string>
+    <string name="battery_setup_series_title">Послідовні комірки (напруга)</string>
+    <string name="battery_setup_series_option">%1$d послідовно</string>
+    <string name="battery_setup_series_detail">Близько %1$s В при номінальному заряді</string>
+    <string name="battery_setup_parallel_title">Паралельні ланцюги (ємність)</string>
+    <string name="battery_setup_parallel_option">%1$d паралельно</string>
+    <string name="battery_setup_parallel_detail">Та сама напруга, ємність ділиться між ланцюгами</string>
+    <string name="battery_setup_measured_title">Виміряна ємність</string>
+    <string name="battery_setup_measured_desc">Те, що застосунок справді спостерігав при надходженні до акумулятора. Повзунця тут немає — це вимірювання, і воно замінює здогадки.</string>
+    <string name="battery_setup_measured_value">Спостерігається %1$d мА·год</string>
+    <string name="battery_setup_measured_none">Ще не виміряно — зарядіть один раз і поверніться.</string>
+    <string name="battery_setup_health_detail">Близько %1$d%% початкової ємності</string>
+    <string name="battery_setup_health_unknown">Стан зʼявиться після першого повного заряджання.</string>
+    <string name="battery_setup_usage_evidence">Довіряє даним приблизно після %1$d вимірювань</string>
     <string name="battery_setup_skip">Skip</string>
     <string name="battery_setup_next">Next</string>
     <string name="battery_setup_back">Back</string>
@@ -1628,11 +1644,7 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_cells_title">How are the cells wired?</string>
     <string name="battery_setup_cells_desc">Most phones use a single cell. Some use two in series (higher voltage) or two in parallel (more capacity).</string>
-    <string name="battery_setup_series">%1$d in series</string>
-    <string name="battery_setup_parallel">%1$d in parallel</string>
-    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$.1f V</string>
-    <string name="battery_setup_rated_title">Rated capacity when new</string>
-    <string name="battery_setup_rated_desc">Used only to work out how much the battery has aged. Leave it equal to the capacity above if you are not sure.</string>
+    <string name="battery_setup_pack_summary">Pack: %1$d mAh at about %2$s V</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
     <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
@@ -1643,5 +1655,4 @@
     <string name="battery_setup_run_desc">Capacity, cell layout and usage. Takes a few seconds and makes every number below noticeably more accurate.</string>
     <string name="battery_setup_recalibrate">Recalibrate</string>
     <string name="battery_setup_health">Battery health</string>
-    <string name="battery_setup_health_value">%1$d%%</string>
 </resources>

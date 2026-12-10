@@ -13,9 +13,13 @@ package com.d4viddf.hyperbridge.service.charging
 data class BatteryConfiguration(
     /** Nominal capacity in mAh the user confirmed (or the system reported). */
     val capacityMah: Int = DEFAULT_CAPACITY_MAH,
-    /** Parallel strings of cells. Series cells raise voltage, parallel strings add capacity. */
+    /**
+     * Parallel strings inside the pack. This does **not** rescale [capacityMah]: the user states
+     * the total capacity they know from the specs or the label, which is what a phone reports.
+     * The cell layout only describes how that total is built, and is used for the voltage model.
+     */
     val parallelStrings: Int = 1,
-    /** Cells in series; voltage is `cellCount` × ~3.85 V, capacity is per string. */
+    /** Cells in series; pack voltage is `seriesCells` × the nominal cell voltage. */
     val seriesCells: Int = 1,
     /**
      * Cell chemistry's nominal voltage. Li-ion pouch cells in phones are 3.85 V nominal; some
@@ -26,19 +30,31 @@ data class BatteryConfiguration(
     val ratedCapacityMah: Int = capacityMah,
     /** How the phone is normally used; only affects how eagerly we trust short observations. */
     val usageProfile: UsageProfile = UsageProfile.MIXED,
-    /** True once the user finished (or dismissed) the first-run flow. */
+    /** True once the user finished the first-run flow with their own values. */
     val configured: Boolean = false,
+    /**
+     * True once the flow has been shown at all. Dismissing sets this without [configured], so the
+     * app stops asking on every visit while still knowing the values are the defaults.
+     */
+    val offered: Boolean = false,
     /** Full-charge count estimate from this app's own sessions, for the health figure. */
     val chargeCycles: Int = 0
 ) {
-    /** Effective capacity the gauge should be interpreted against. */
+    /**
+     * Capacity the gauge is interpreted against. The number the user entered already *is* the
+     * pack total, so it is used as-is — multiplying it by the parallel count (as an earlier
+     * version did) asked a 6000 mAh phone to enter 3000 to end up with 6000, which is backwards.
+     */
     val effectiveCapacityMah: Int
-        get() = (capacityMah * parallelStrings.coerceIn(1, 2)).takeIf { it in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH }
-            ?: DEFAULT_CAPACITY_MAH
+        get() = capacityMah.takeIf { it in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH } ?: DEFAULT_CAPACITY_MAH
 
-    /** Pack voltage at nominal charge; series cells multiply it. */
+    /** Pack voltage at nominal charge; series cells multiply it, parallel strings don't. */
     val nominalPackVolts: Double
         get() = nominalCellVolts * seriesCells.coerceIn(1, 3)
+
+    /** Capacity per physical cell, shown so the numbers on the pack can be checked. */
+    val capacityPerCellMah: Int
+        get() = capacityMah / parallelStrings.coerceIn(1, 2).coerceAtLeast(1)
 
     /**
      * Estimated state of health, 0..1: how much of the rated capacity the pack can still hold.
@@ -70,6 +86,7 @@ data class BatteryConfiguration(
             append(";rated=").append(config.ratedCapacityMah)
             append(";usage=").append(config.usageProfile.name)
             append(";done=").append(config.configured)
+            append(";offered=").append(config.offered)
             append(";cycles=").append(config.chargeCycles)
         }
 
@@ -89,6 +106,7 @@ data class BatteryConfiguration(
                     .coerceIn(MIN_CAPACITY_MAH, MAX_CAPACITY_MAH),
                 usageProfile = UsageProfile.fromName(map["usage"]),
                 configured = map["done"]?.toBooleanStrictOrNull() ?: false,
+                offered = map["offered"]?.toBooleanStrictOrNull() ?: false,
                 chargeCycles = int("cycles", 0).coerceAtLeast(0)
             )
         }

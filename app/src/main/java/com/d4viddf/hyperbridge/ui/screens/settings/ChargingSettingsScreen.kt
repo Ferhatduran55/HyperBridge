@@ -124,10 +124,17 @@ fun ChargingSettingsScreen(
     val batteryConfig by preferences.chargingBatteryConfigFlow.collectAsState(
         initial = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.DEFAULT
     )
-    // First run: the setup flow opens itself once so the numbers start out right.
+    // First run: the setup flow offers itself once so the numbers start out right. Skipping must
+    // be respected until the next launch — an earlier version reopened the sheet on every
+    // recomposition (the calibration tick above recomposes every 2 s), which made it impossible
+    // to get past.
     var showSetup by remember { mutableStateOf(false) }
+    var setupOffered by remember { mutableStateOf(false) }
     LaunchedEffect(batteryConfig.configured) {
-        if (!batteryConfig.configured) showSetup = true
+        if (!batteryConfig.configured && !batteryConfig.offered && !setupOffered) {
+            setupOffered = true
+            showSetup = true
+        }
     }
     var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
     var calibrationReset by remember { mutableStateOf(false) }
@@ -189,9 +196,16 @@ fun ChargingSettingsScreen(
         ) {
             BatteryConfigurationSheet(
                 initial = batteryConfig,
-                onDismiss = { showSetup = false },
+                measuredCapacityMah = ChargingIslandController.lastMeasuredCapacityMah,
+                onDismiss = {
+                    // Dismissed, not configured: keep the defaults but stop re-offering the flow.
+                    showSetup = false
+                    scope.launch {
+                        preferences.setChargingBatteryConfig(batteryConfig.copy(offered = true))
+                    }
+                },
                 onSave = {
-                    scope.launch { preferences.setChargingBatteryConfig(it) }
+                    scope.launch { preferences.setChargingBatteryConfig(it.copy(offered = true)) }
                     showSetup = false
                 }
             )

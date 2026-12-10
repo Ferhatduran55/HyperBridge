@@ -33,9 +33,18 @@ data class BatterySession(
     /**
      * Energy moved in watt-hours. `capacity (mAh) · Δ% / 100` gives the charge in mAh, so the
      * division by 1000 turns `mAh · V` (mWh) into Wh.
+     *
+     * The voltage is the one the pack is actually at halfway through the swing, taken from the
+     * modelled curve, instead of a single nominal figure: a session between 95 % and 100 % runs
+     * near 4.3 V per cell, not 3.85 V, and the old constant under-reported that by ~12 %.
      */
     val energyWh: Double
-        get() = capacityMah.toDouble() * deltaPercent / 100.0 * NOMINAL_CELL_VOLTS / 1000.0
+        get() = capacityMah.toDouble() * deltaPercent / 100.0 *
+            BatteryVoltageModel.DEFAULT.expectedVolts((startPercent + endPercent) / 2.0) / 1000.0
+
+    /** Energy in Wh for an explicit pack voltage, when the caller knows it better. */
+    fun energyWhAt(volts: Double): Double =
+        capacityMah.toDouble() * deltaPercent / 100.0 * volts / 1000.0
 
     /** Average power over the session, in watts. */
     val averageWatts: Double?
@@ -52,7 +61,7 @@ data class BatterySession(
     }
 
     companion object {
-        /** Used by Android's own battery stats for a Li-ion pack at nominal voltage. */
+        /** Android's own historical figure; [BatteryVoltageModel] supersedes it for real maths. */
         const val NOMINAL_CELL_VOLTS = 3.85
         private const val MAX_MINUTES = 24 * 60
     }

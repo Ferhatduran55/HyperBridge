@@ -31,10 +31,11 @@ class BatteryStatsTest {
     fun `energy follows the percentage and the design capacity`() {
         val s = session(SessionKind.CHARGE, 20.0, 70.0, 30 * 60_000L)
         assertEquals(50.0, s.deltaPercent, 1e-9)
-        // 5000 mAh · 50% = 2500 mAh; · 3.85 V = 9625 mWh = 9.625 Wh
-        assertEquals(9.625, s.energyWh, 1e-6)
-        // Average power over the half hour: 9.625 Wh / 0.5 h.
-        assertEquals(19.25, s.averageWatts!!, 1e-6)
+        // 5000 mAh · 50% = 2500 mAh, at the modelled voltage halfway through the session
+        // (45%, where the curve sits at 3.897 V) rather than a fixed 3.85 V => 9.7425 Wh.
+        assertEquals(9.7425, s.energyWh, 0.01)
+        // Average power over the half hour follows the same energy figure.
+        assertEquals(19.485, s.averageWatts!!, 0.05)
     }
 
     @Test

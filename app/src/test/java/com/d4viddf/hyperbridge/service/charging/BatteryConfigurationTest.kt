@@ -24,14 +24,17 @@ class BatteryConfigurationTest {
     }
 
     @Test
-    fun `parallel cells add capacity and series cells add voltage`() {
+    fun `the entered capacity is the pack total and cells only change the voltage`() {
         val single = BatteryConfiguration(capacityMah = 5_000)
         assertEquals(5_000, single.effectiveCapacityMah)
         assertEquals(3.85, single.nominalPackVolts, 0.001)
 
+        // A 2S2P pack still holds the 5000 mAh the phone reports; series cells double the volts
+        // and parallel strings split that capacity between the cells.
         val doubled = single.copy(parallelStrings = 2, seriesCells = 2)
-        assertEquals(10_000, doubled.effectiveCapacityMah)
+        assertEquals(5_000, doubled.effectiveCapacityMah)
         assertEquals(7.7, doubled.nominalPackVolts, 0.001)
+        assertEquals(2_500, doubled.capacityPerCellMah)
     }
 
     @Test
