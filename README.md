@@ -61,6 +61,8 @@
 * **🔒 System & Hardware Integrations:**
   * [Privileged Shizuku & Sui Support](https://hyper-bridge.app/docs/shizuku/) for enhanced system features.
   * Integrated screen recording controls, charging speed metrics, and VPN status islands.
+  * **🔋 Charging Island & Battery Statistics:** A Xiaomi-aware charging island with a one-decimal percentage, live charge power, and a statistics screen. The percentage is fused from the battery gauge counter (`charge_counter`), the live charge current and Xiaomi's own CC/CV charge curve (`POWER_MAX` / `quick_charge_type`), so it moves smoothly between the whole numbers Android reports while never drifting more than one point away from them. Charge and discharge sessions are recorded to show charged/consumed energy (Wh), average charge power, consumption, fastest charger, and percent-per-hour rates.
+  * **📈 Consumption Tracking:** Works with the island switched off — statistics keep recording as long as they are enabled, so you can measure what the phone draws overnight without keeping a notification alive.
   * [Spoiler Protection](https://hyper-bridge.app/docs/getting-started/app-settings/) to suppress sensitive terms on the lockscreen or ambient island.
 
 ---

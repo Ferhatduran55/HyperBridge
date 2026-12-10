@@ -14,8 +14,29 @@ data class ChargingState(
     val isCharging: Boolean,
     val source: ChargingSource,
     val watts: Int?,
-    val minutesToFull: Int?
-)
+    val minutesToFull: Int?,
+    /**
+     * One-decimal estimate of the state of charge. [percent] stays the integer Android reports
+     * (what SystemUI and the progress rings use); this is the value the island text shows when
+     * `ChargingDesignConfig.decimalPercent` is on. Falls back to [percent] when unknown.
+     */
+    val precisePercent: Double = percent.toDouble(),
+    /** Where [precisePercent] came from; see `BatteryPercentEstimator.SOURCE_*`. */
+    val percentSource: String = "",
+    /** 0..1 trust in [precisePercent]; used to decide whether to show a decimal at all. */
+    val percentConfidence: Double = 0.0,
+    /** Live rate in %/min, signed: positive while charging. 0 when unknown. */
+    val percentPerMinute: Double = 0.0
+) {
+    /**
+     * Whole-number value for progress bars and rings. Truncated, not rounded: the fraction is
+     * never allowed to push a ring past the percentage the system itself reports.
+     */
+    val progressPercent: Int get() = precisePercent.coerceIn(0.0, 100.0).toInt().coerceIn(0, 100)
+
+    /** True when the decimal estimate is trustworthy enough to display instead of [percent]. */
+    val hasPrecisePercent: Boolean get() = percentConfidence >= 0.35
+}
 
 object ChargingStateResolver {
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
@@ -28,6 +49,9 @@ object ChargingStateResolver {
     private const val MAX_PLAUSIBLE_WATTS = 250.0
     private const val MIN_SHOWN_WATTS = 1.0
     private const val MAX_PLAUSIBLE_CHARGE_TIME_MS = 10 * 3_600_000L
+
+    /** Below this confidence the fused reading is treated as noise and the whole number is shown. */
+    private const val MIN_DISPLAYED_CONFIDENCE = 0.35
 
     /** Returns null when the phone is not on a charger. */
     fun resolve(
@@ -268,26 +292,21 @@ object ChargingStateResolver {
         powerMaxWatts: Int,
         quickChargeType: Int
     ): Long {
-        val (fastRateMa, cvRateMa) = when {
-            plugged and PLUGGED_WIRELESS != 0 -> when {
-                powerMaxWatts >= 50 -> 11_700 to 4_500
-                powerMaxWatts >= 30 -> 5_400 to 3_600
-                quickChargeType >= 1 || powerMaxWatts >= 15 -> 2_700 to 1_800
-                else -> 900 to 450
-            }
-            plugged == PLUGGED_USB && quickChargeType == 0 && powerMaxWatts <= 10 -> 1_300 to 450
-            else -> when {
-                powerMaxWatts in 140..250 -> 36_000 to 7_200
-                powerMaxWatts in 89..139 || quickChargeType >= 4 -> 14_400 to 7_200
-                quickChargeType == 3 || powerMaxWatts in 50..88 -> 9_000 to 5_400
-                quickChargeType == 2 || powerMaxWatts in 28..49 -> 4_500 to 2_700
-                quickChargeType == 1 || powerMaxWatts in 15..27 -> 3_600 to 1_800
-                else -> 1_800 to 900
-            }
+        // Rates live in XiaomiChargeRates so the estimators and the ETA cannot drift apart.
+        val source = when {
+            plugged and PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
+            plugged and PLUGGED_DOCK != 0 -> ChargingSource.DOCK
+            else -> ChargingSource.WIRED
         }
-        val minFullTimeMs = capacityMah.toLong() * 3_600_000L / fastRateMa
-        val maxFullTimeMs = capacityMah.toLong() * 3_600_000L / cvRateMa
-        val fullChargeDurationMs = if (percent > 90) {
+        val rates = if (plugged == PLUGGED_USB && quickChargeType == 0 && powerMaxWatts <= 10) {
+            // A plain USB port never quick-charges, whatever the charger advertises.
+            XiaomiChargeRates(1_300, 450)
+        } else {
+            XiaomiChargeRates.forCharger(source, powerMaxWatts, quickChargeType)
+        }
+        val minFullTimeMs = capacityMah.toLong() * 3_600_000L / rates.fastRateMa
+        val maxFullTimeMs = capacityMah.toLong() * 3_600_000L / rates.cvRateMa
+        val fullChargeDurationMs = if (percent > XiaomiChargeRates.CV_TAPER_START_PERCENT.toInt()) {
             maxFullTimeMs
         } else {
             (minFullTimeMs / 2) + (maxFullTimeMs / 2)

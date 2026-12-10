@@ -16,6 +16,8 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.d4viddf.hyperbridge.R
 import com.d4viddf.hyperbridge.data.AppPreferences
+import com.d4viddf.hyperbridge.data.battery.BatteryStatsRepository
+import com.d4viddf.hyperbridge.data.db.AppDatabase
 import com.d4viddf.hyperbridge.data.theme.ThemeRepository
 import com.d4viddf.hyperbridge.integration.xiaomi.KEYGUARD_ISLAND_PROPERTY
 import com.d4viddf.hyperbridge.models.ChargingDesignConfig
@@ -57,6 +59,8 @@ class ChargingIslandController(
     private val mutex = Mutex()
 
     @Volatile private var enabled = false
+    /** True while the island itself is switched on; statistics can run without it. */
+    @Volatile private var islandEnabled = false
     @Volatile private var lockscreenEnabled = false
     @Volatile private var design = ChargingDesignConfig()
     private var receiverRegistered = false
@@ -64,6 +68,17 @@ class ChargingIslandController(
     private var lastQuickChargeIntent: Intent? = null
     private val recentCurrentSamples = ArrayDeque<Int>(MAX_CURRENT_SAMPLES)
     private val designCapacityMah: Int by lazy { readDesignCapacityMah(context) }
+
+    /** Fuses the coarse system percentage with the gauge counter into a one-decimal value. */
+    private val estimator = BatteryPercentEstimator()
+    private val statsRepository: BatteryStatsRepository by lazy {
+        BatteryStatsRepository(AppDatabase.getDatabase(context).batteryStatsDao())
+    }
+    private val sessionTracker: LiveSessionTracker by lazy {
+        LiveSessionTracker(designCapacityMah.takeIf { it > 0 } ?: BatteryPercentEstimator.DEFAULT_CAPACITY_MAH)
+    }
+
+    @Volatile private var statsEnabled = true
     private var shownState: ChargingState? = null
     private var notificationPosted = false
     private var lockscreenShownState: ChargingState? = null
@@ -86,19 +101,35 @@ class ChargingIslandController(
     }
 
     fun start() {
+        // Seed from the last known values so the battery broadcast is registered immediately
+        // (the flows only re-emit once Room has been queried, which can take a while).
+        islandEnabled = preferences.getChargingIslandEnabledSync()
+        statsEnabled = preferences.getChargingStatsEnabledSync()
+        design = preferences.getChargingDesignSync()
+        syncListening()
         scope.launch {
             preferences.chargingIslandEnabledFlow.collectLatest { shouldEnable ->
-                enabled = shouldEnable
-                if (shouldEnable) registerReceiver() else {
-                    unregisterReceiver()
-                    mutex.withLock { clear() }
-                }
+                islandEnabled = shouldEnable
+                syncListening()
             }
         }
+        scope.launch { runCatching { statsRepository.prune() } }
         scope.launch {
             preferences.chargingIslandLockscreenFlow.collectLatest { show ->
                 lockscreenEnabled = show
                 refresh()
+            }
+        }
+        scope.launch {
+            preferences.chargingStatsEnabledFlow.collectLatest { on ->
+                statsEnabled = on
+                if (!on) {
+                    // Close whatever stretch is open so the numbers stay complete.
+                    sessionTracker.finish(System.currentTimeMillis())?.let { session ->
+                        scope.launch { persist(session) }
+                    }
+                }
+                syncListening()
             }
         }
         scope.launch {
@@ -116,6 +147,23 @@ class ChargingIslandController(
         }
     }
 
+    /**
+     * The battery broadcast is needed both to draw the island and to record statistics, so the
+     * receiver stays registered while either of them is on. That way a user who turns the island
+     * off but keeps statistics enabled still gets charge/discharge history.
+     */
+    private fun syncListening() {
+        val shouldListen = islandEnabled || statsEnabled
+        enabled = shouldListen
+        if (shouldListen) {
+            registerReceiver()
+        } else {
+            unregisterReceiver()
+            scope.launch { mutex.withLock { clear() } }
+        }
+        if (shouldListen) scope.launch { refresh() }
+    }
+
     fun stop() {
         enabled = false
         unregisterReceiver()
@@ -123,8 +171,23 @@ class ChargingIslandController(
         pollJob = null
         recentCurrentSamples.clear()
         shownState = null
+        estimator.reset()
+        publishLive(null)
+        // Close the open session so the time spent charging is not lost on a service restart.
+        sessionTracker.finish(System.currentTimeMillis())?.let { session ->
+            scope.launch { persist(session) }
+        }
         cancelIsland()
         cancelLockscreenIsland()
+    }
+
+    private fun publishLive(state: ChargingState?) {
+        lastLiveState = state
+    }
+
+    private suspend fun persist(session: BatterySession) {
+        if (!statsEnabled) return
+        runCatching { statsRepository.record(session) }
     }
 
     private fun registerReceiver() {
@@ -164,6 +227,10 @@ class ChargingIslandController(
         val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
         if (plugged == 0) {
             recentCurrentSamples.clear()
+            // Sample the unplugged state too: it closes the charge session and opens the
+            // discharge one, which is what the consumption statistics are made of.
+            trackSession(batterySample(plugged = 0, status = BatteryManager.BATTERY_STATUS_DISCHARGING))
+            publishLive(null)
             return null
         }
         val rawCurrentNow = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
@@ -189,9 +256,14 @@ class ChargingIslandController(
                 ?.takeIf { it > 0 }
             ?: 0
 
+        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
+        val sample = batterySample(plugged = plugged, status = status, current = smoothedCurrent)
+        val precise = estimator.update(sample)
+        trackSession(sample, precise)
+
         return ChargingStateResolver.resolve(
             plugged = plugged,
-            status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN),
+            status = status,
             level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0),
             scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100),
             voltageMillivolts = intent.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0),
@@ -203,8 +275,62 @@ class ChargingIslandController(
             maxChargingVoltageMicrovolts = intent.getIntExtra(EXTRA_MAX_CHARGING_VOLTAGE, 0),
             chargeCounterMicroampHours = chargeCounter,
             designCapacityMah = designCapacityMah,
-            speedMode = design.speedMode
+            speedMode = design.speedMode,
+            precise = precise
+        )?.also { publishLive(it) }
+    }
+
+    /** Builds a platform-independent sample for the estimator and the session tracker. */
+    private fun batterySample(
+        plugged: Int,
+        status: Int,
+        current: Int? = null
+    ): BatterySample {
+        val intent = lastBatteryIntent
+        val charging = plugged != 0 && status == BatteryManager.BATTERY_STATUS_CHARGING
+        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+        val rawPercent = if (level >= 0 && scale > 0) level * 100 / scale else 0
+        val quickChargeIntent = lastQuickChargeIntent
+        val chargeCounter = intent?.getIntExtra(EXTRA_CHARGE_COUNTER, 0)?.takeIf { it > 0 }
+            ?: batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+                ?.takeIf { it > 0 }
+            ?: 0
+        return BatterySample(
+            timestampMs = android.os.SystemClock.elapsedRealtime(),
+            rawPercent = rawPercent,
+            chargeCounterMicroampHours = chargeCounter.takeIf { it > 0 },
+            currentMa = BatteryPercentEstimator.normalizeCurrentMa(current, charging = charging || plugged != 0),
+            voltageMillivolts = intent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0,
+            status = status,
+            plugged = plugged,
+            powerMaxWatts = quickChargeIntent?.getIntExtra(EXTRA_POWER_MAX, 0) ?: 0,
+            quickChargeType = quickChargeIntent?.getIntExtra(EXTRA_QUICK_CHARGE_TYPE, 0) ?: 0,
+            designCapacityMah = designCapacityMah
         )
+    }
+
+    /**
+     * Feeds the session tracker and persists any session it closes. Statistics are best-effort:
+     * a database failure must never stop the island from updating.
+     */
+    private fun trackSession(sample: BatterySample, precise: PreciseBatteryReading? = null) {
+        val reading = precise ?: estimator.update(sample) ?: return
+        val chargingSource = when {
+            sample.plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
+            sample.plugged and BatteryManager.BATTERY_PLUGGED_DOCK != 0 -> ChargingSource.DOCK
+            sample.plugged != 0 -> ChargingSource.WIRED
+            else -> null
+        }
+        val watts = reading.currentMaWatts(sample.voltageMillivolts)
+        val closed = sessionTracker.onReading(
+            atMs = sample.timestampMs,
+            percent = reading.percent,
+            direction = reading.direction,
+            chargingSource = chargingSource,
+            watts = watts
+        )
+        if (closed != null) scope.launch { persist(closed) }
     }
 
     private fun smoothCurrent(sample: Int?): Int? {
@@ -228,6 +354,17 @@ class ChargingIslandController(
             lockscreenShownState = null
         }
         val state = currentState()
+        if (!islandEnabled) {
+            // Statistics only: withdraw the island once, keep sampling for the history.
+            if (notificationPosted || shownState != null || lockscreenShownState != null) {
+                shownState = null
+                notificationPosted = false
+                cancelIsland()
+                cancelLockscreenIsland()
+            }
+            ensurePolling()
+            return@withLock
+        }
         if (state == null) {
             clear()
             return@withLock
@@ -262,7 +399,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state))
+            .setContentText(translator.content(state, design.decimalPercent))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setDefaults(0)
@@ -309,7 +446,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state))
+            .setContentText(translator.content(state, design.decimalPercent))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)
@@ -353,6 +490,15 @@ class ChargingIslandController(
     }
 
     companion object {
+        /**
+         * Last state the running listener published. The statistics screen reads it so it can
+         * show live values without binding to the notification listener or polling the battery
+         * from the UI process.
+         */
+        @Volatile
+        var lastLiveState: ChargingState? = null
+            private set
+
         /** Reserved controller-owned ID; periodic orphan cleanup must leave this notification alone. */
         val NOTIFICATION_ID = ChargingTranslator.BUSINESS.hashCode()
         val LOCKSCREEN_NOTIFICATION_ID = (ChargingTranslator.BUSINESS + "_lockscreen").hashCode()

@@ -195,7 +195,13 @@ fun mainNavGraph(
         com.d4viddf.hyperbridge.ui.screens.settings.SystemUpdateSettingsScreen(onBack = { navigator.goBack() })
     }
     entry<Screen.ChargingCustomization> {
-        com.d4viddf.hyperbridge.ui.screens.settings.ChargingSettingsScreen(onBack = { navigator.goBack() })
+        com.d4viddf.hyperbridge.ui.screens.settings.ChargingSettingsScreen(
+            onBack = { navigator.goBack() },
+            onOpenStatistics = { navigator.navigate(Screen.BatteryStats) }
+        )
+    }
+    entry<Screen.BatteryStats> {
+        com.d4viddf.hyperbridge.ui.screens.settings.BatteryStatsScreen(onBack = { navigator.goBack() })
     }
     entry<Screen.VpnCustomization> {
         com.d4viddf.hyperbridge.ui.screens.settings.VpnSettingsScreen(onBack = { navigator.goBack() })

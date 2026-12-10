@@ -23,6 +23,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.BarChart
+import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -72,7 +74,8 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ChargingSettingsScreen(
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onOpenStatistics: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -93,6 +96,12 @@ fun ChargingSettingsScreen(
     val showOnLockscreen by preferences.chargingIslandLockscreenFlow.collectAsState(
         initial = false
     )
+    val decimalPercent by preferences.chargingDecimalPercentFlow.collectAsState(
+        initial = true
+    )
+    val statsEnabled by preferences.chargingStatsEnabledFlow.collectAsState(
+        initial = true
+    )
 
     ChargingSettingsContent(
         leftDesign = leftDesign,
@@ -100,6 +109,11 @@ fun ChargingSettingsScreen(
         speedMode = speedMode,
         showExpandedProgressBar = showExpandedProgressBar,
         showOnLockscreen = showOnLockscreen,
+        decimalPercent = decimalPercent,
+        statsEnabled = statsEnabled,
+        onDecimalPercentChange = { scope.launch { preferences.setChargingDecimalPercent(it) } },
+        onStatsEnabledChange = { scope.launch { preferences.setChargingStatsEnabled(it) } },
+        onOpenStatistics = onOpenStatistics,
         onLeftDesignChange = { scope.launch { preferences.setChargingLeftDesign(it) } },
         onRightDesignChange = { scope.launch { preferences.setChargingRightDesign(it) } },
         onSpeedModeChange = { scope.launch { preferences.setChargingSpeedMode(it) } },
@@ -117,6 +131,11 @@ fun ChargingSettingsContent(
     speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
     showExpandedProgressBar: Boolean = true,
     showOnLockscreen: Boolean,
+    decimalPercent: Boolean = true,
+    statsEnabled: Boolean = true,
+    onDecimalPercentChange: (Boolean) -> Unit = {},
+    onStatsEnabledChange: (Boolean) -> Unit = {},
+    onOpenStatistics: () -> Unit = {},
     onLeftDesignChange: (ChargingLeftDesign) -> Unit = {},
     onRightDesignChange: (ChargingRightDesign) -> Unit = {},
     onSpeedModeChange: (ChargingSpeedMode) -> Unit = {},
@@ -154,7 +173,7 @@ fun ChargingSettingsContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            ChargingIslandPreview(left = leftDesign, right = rightDesign)
+            ChargingIslandPreview(left = leftDesign, right = rightDesign, decimalPercent = decimalPercent)
 
             Spacer(modifier = Modifier.height(32.dp))
 
@@ -350,6 +369,106 @@ fun ChargingSettingsContent(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // One-decimal percentage
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.BatteryChargingFull,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.width(20.dp))
+                    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text(
+                            stringResource(R.string.charging_island_decimal_percent),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.charging_island_decimal_percent_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(checked = decimalPercent, onCheckedChange = onDecimalPercentChange)
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Battery statistics
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.BarChart,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.width(20.dp))
+                        Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                            Text(
+                                stringResource(R.string.charging_island_stats),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = stringResource(R.string.charging_island_stats_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(checked = statsEnabled, onCheckedChange = onStatsEnabledChange)
+                    }
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenStatistics() }
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.charging_stats_open),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.charging_stats_title),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.Default.ChevronRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
@@ -420,7 +539,8 @@ fun ChargingSettingsContent(
 @Composable
 private fun ChargingIslandPreview(
     left: ChargingLeftDesign,
-    right: ChargingRightDesign
+    right: ChargingRightDesign,
+    decimalPercent: Boolean = true
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -447,7 +567,8 @@ private fun ChargingIslandPreview(
             ) {
                 SymmetricalChargingIslandLayout(
                     left = left,
-                    right = right
+                    right = right,
+                    decimalPercent = decimalPercent
                 )
             }
         }
@@ -458,8 +579,13 @@ private fun ChargingIslandPreview(
 private fun SymmetricalChargingIslandLayout(
     left: ChargingLeftDesign,
     right: ChargingRightDesign,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    decimalPercent: Boolean = true
 ) {
+    // Mirrors the live island: a one-decimal estimate when the toggle is on, the plain integer
+    // otherwise, so the preview cannot drift away from what the notification will show.
+    val previewPercent = if (decimalPercent) "74,6" else "75"
+    val previewProgress = 0.746f
     val horizontalPaddingPx = with(LocalDensity.current) { 16.dp.roundToPx() }
     val cameraGapPx = with(LocalDensity.current) { 10.dp.roundToPx() }
     val minSideWidthPx = with(LocalDensity.current) { 16.dp.roundToPx() }
@@ -483,7 +609,7 @@ private fun SymmetricalChargingIslandLayout(
                             text = when (left) {
                                 ChargingLeftDesign.CHARGING_SPEED -> stringResource(R.string.charging_island_watts, 67)
                                 ChargingLeftDesign.REMAINING_TIME -> stringResource(R.string.charging_island_minutes, 25)
-                                ChargingLeftDesign.BATTERY_PERCENTAGE -> "75%"
+                                ChargingLeftDesign.BATTERY_PERCENTAGE -> "$previewPercent%"
                                 ChargingLeftDesign.ICON_ONLY -> ""
                             },
                             color = Color.White,
@@ -516,7 +642,7 @@ private fun SymmetricalChargingIslandLayout(
                 when (right) {
                     ChargingRightDesign.BATTERY_PERCENTAGE -> {
                         Text(
-                            text = "75%",
+                            text = "$previewPercent%",
                             color = Color.White,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Normal,
@@ -525,7 +651,7 @@ private fun SymmetricalChargingIslandLayout(
                     }
                     ChargingRightDesign.PROGRESS_CIRCLE -> {
                         CircularProgressIndicator(
-                            progress = { 0.75f },
+                            progress = { previewProgress },
                             modifier = Modifier.size(16.dp),
                             color = Color(0xFF34C759),
                             trackColor = Color.DarkGray,
@@ -671,6 +797,8 @@ fun ChargingSettingsPreview() {
             rightDesign = ChargingRightDesign.BATTERY_PERCENTAGE,
             showExpandedProgressBar = true,
             showOnLockscreen = true,
+            decimalPercent = true,
+            statsEnabled = true,
             onLeftDesignChange = {},
             onRightDesignChange = {},
             onShowExpandedProgressBarChange = {},

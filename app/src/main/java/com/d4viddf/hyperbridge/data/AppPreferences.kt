@@ -506,18 +506,26 @@ class AppPreferences internal constructor(
                 ?: com.d4viddf.hyperbridge.models.ChargingSpeedMode.REAL_TIME
         }
 
+    val chargingDecimalPercentFlow: Flow<Boolean> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_DECIMAL_PERCENT).map { it.toBoolean(true) }
+
+    val chargingStatsEnabledFlow: Flow<Boolean> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_STATS_ENABLED).map { it.toBoolean(true) }
+
     val chargingDesignFlow: Flow<com.d4viddf.hyperbridge.models.ChargingDesignConfig> =
         combine(
             chargingLeftDesignFlow,
             chargingRightDesignFlow,
             chargingExpandedProgressBarFlow,
-            chargingSpeedModeFlow
-        ) { left, right, showExpandedProgressBar, speedMode ->
+            chargingSpeedModeFlow,
+            chargingDecimalPercentFlow
+        ) { left, right, showExpandedProgressBar, speedMode, decimalPercent ->
             com.d4viddf.hyperbridge.models.ChargingDesignConfig(
                 left = left,
                 right = right,
                 showExpandedProgressBar = showExpandedProgressBar,
-                speedMode = speedMode
+                speedMode = speedMode,
+                decimalPercent = decimalPercent
             )
         }
 
@@ -532,6 +540,12 @@ class AppPreferences internal constructor(
 
     suspend fun setChargingSpeedMode(mode: com.d4viddf.hyperbridge.models.ChargingSpeedMode) =
         save(SettingsKeys.CHARGING_SPEED_MODE, mode.name)
+
+    suspend fun setChargingDecimalPercent(enabled: Boolean) =
+        save(SettingsKeys.CHARGING_DECIMAL_PERCENT, enabled.toString())
+
+    suspend fun setChargingStatsEnabled(enabled: Boolean) =
+        save(SettingsKeys.CHARGING_STATS_ENABLED, enabled.toString())
 
     // --- SYSTEM ISLAND: VPN ---
     val vpnDetectionModeFlow: Flow<com.d4viddf.hyperbridge.service.vpn.VpnDetectionMode> =
@@ -1165,12 +1179,22 @@ class AppPreferences internal constructor(
             runCatching { com.d4viddf.hyperbridge.models.ChargingSpeedMode.valueOf(it) }.getOrNull()
         } ?: com.d4viddf.hyperbridge.models.ChargingSpeedMode.REAL_TIME
 
+    fun getChargingIslandEnabledSync(): Boolean =
+        memoryCache["charging_island_enabled"].toBoolean(false)
+
+    fun getChargingDecimalPercentSync(): Boolean =
+        memoryCache[SettingsKeys.CHARGING_DECIMAL_PERCENT].toBoolean(true)
+
+    fun getChargingStatsEnabledSync(): Boolean =
+        memoryCache[SettingsKeys.CHARGING_STATS_ENABLED].toBoolean(true)
+
     fun getChargingDesignSync(): com.d4viddf.hyperbridge.models.ChargingDesignConfig =
         com.d4viddf.hyperbridge.models.ChargingDesignConfig(
             left = getChargingLeftDesignSync(),
             right = getChargingRightDesignSync(),
             showExpandedProgressBar = getChargingExpandedProgressBarSync(),
-            speedMode = getChargingSpeedModeSync()
+            speedMode = getChargingSpeedModeSync(),
+            decimalPercent = getChargingDecimalPercentSync()
         )
 
     fun isVpnIslandEnabledSync(): Boolean = memoryCache["vpn_island_enabled"]?.toBoolean(true) ?: true

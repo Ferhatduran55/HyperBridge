@@ -101,6 +101,29 @@ class AppPreferencesCacheTest {
     }
 
     @Test
+    fun chargingDesignDefaultsAndDecimalToggleRoundTrip() {
+        // Defaults: one decimal on, statistics on, integer speed mode.
+        assertTrue(preferences.getChargingDecimalPercentSync())
+        assertTrue(preferences.getChargingStatsEnabledSync())
+        assertTrue(preferences.getChargingDesignSync().decimalPercent)
+
+        // Settings survive a cache round-trip, which is what the service reads.
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_DECIMAL_PERCENT, "false")
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_STATS_ENABLED, "false")
+        assertFalse(preferences.getChargingDecimalPercentSync())
+        assertFalse(preferences.getChargingStatsEnabledSync())
+        assertFalse(preferences.getChargingDesignSync().decimalPercent)
+    }
+
+    @Test
+    fun chargingIslandIsOffByDefaultAndReadsTheCachedFlag() {
+        assertFalse(preferences.getChargingIslandEnabledSync())
+
+        preferences.putInCacheForTesting("charging_island_enabled", "true")
+        assertTrue(preferences.getChargingIslandEnabledSync())
+    }
+
+    @Test
     fun isBlockedTermFastChecksBothAppSpecificAndGlobalTermsCaseInsensitively() {
         preferences.putInCacheForTesting(SettingsKeys.GLOBAL_BLOCKED_TERMS, "promo,discount")
         preferences.putInCacheForTesting("config_com.shopping.app_blocked", "sale,clearance")

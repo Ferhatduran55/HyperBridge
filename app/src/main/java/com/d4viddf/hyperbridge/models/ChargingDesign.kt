@@ -24,5 +24,11 @@ data class ChargingDesignConfig(
     val left: ChargingLeftDesign = ChargingLeftDesign.CHARGING_SPEED,
     val right: ChargingRightDesign = ChargingRightDesign.BATTERY_PERCENTAGE,
     val showExpandedProgressBar: Boolean = true,
-    val speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME
+    val speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
+    /**
+     * Show the estimated percentage with one decimal (`72,4%`) instead of the whole number the
+     * system exposes. On by default; the charging island computes the fraction from the gauge
+     * counter and the charge curve, see `BatteryPercentEstimator`.
+     */
+    val decimalPercent: Boolean = true
 )
