@@ -374,7 +374,7 @@ class ChargingIslandController(
             lastMeasuredCapacityMah = estimate?.takeIf {
                 BatteryCapacityEstimator.confidence(snapshot.sessions) >= MEASURED_CAPACITY_MIN_CONFIDENCE
             }
-            lastUsageInsight = UsageAnalyzer.analyze(snapshot.sessions, batteryConfig.effectiveCapacityMah)
+            lastUsageInsight = UsageInsight.analyze(snapshot.sessions, batteryConfig.effectiveCapacityMah)
         }
     }
 

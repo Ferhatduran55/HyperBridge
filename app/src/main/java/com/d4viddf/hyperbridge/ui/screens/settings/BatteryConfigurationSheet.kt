@@ -64,6 +64,9 @@ fun BatteryConfigurationSheet(
     onDismiss: () -> Unit,
     onSave: (BatteryConfiguration) -> Unit
 ) {
+    // Local alias: the step body reads better with a short name, and it keeps the summary
+    // rendering independent of the parameter name.
+    val insight = usageInsight
     var step by remember { mutableIntStateOf(0) }
     var capacity by remember { mutableIntStateOf(initial.capacityMah) }
     var customCapacity by remember { mutableStateOf("") }
