@@ -82,12 +82,13 @@ data class PreciseBatteryReading(
  *    Xiaomi negotiated advances the value at the physically expected rate, so the island keeps
  *    creeping between integer updates instead of freezing.
  *
- * Whatever the source, the output is constrained to **`[raw, raw + 1)`** and truncated to a
- * tenth. That invariant is what makes the readout trustworthy: it can anticipate the next whole
- * percent (which the coarse system reading is about to show anyway) but can never disagree with
- * Android's own number by more than one point, and it is monotonic across integer boundaries.
- * Every integer change re-fastens the estimate, so the error is bounded by one whole percent
- * forever, no matter how long the phone stays on the charger.
+ * The output is constrained to a window that **slides with time**: it starts at Android's whole
+ * number and is allowed to run one point ahead of it, but only as far as the pack can physically
+ * have moved since that reading was anchored (`rate · elapsed`, capped by [WINDOW]). A slow charge
+ * therefore creeps through `92.1 → 92.2 → 92.3` while the system still reports `92`, and a fast one
+ * cannot jump to `92.9` the instant it is plugged in. Every integer change re-anchors the window,
+ * so the estimate can never disagree with Android's number by more than one point, and it never
+ * runs backwards.
  *
  * Platform-free on purpose (no `android.*` imports, monotonic time injected) so the fusion logic
  * is unit-testable on a plain JVM, exactly like [ChargingStateResolver].
@@ -128,7 +129,9 @@ class BatteryPercentEstimator {
             initialized = true
             anchorRaw = raw
             lastTimestampMs = nowMs
-            estimate = raw.toDouble()
+            // A fresh start inside a whole percent: charging climbs from the reported number,
+            // discharging falls from the top of the window it hides in. Both stay inside [raw, raw+1).
+            estimate = if (direction == BatteryDirection.CHARGING) raw.toDouble() else raw + WINDOW
             rememberCounter(sample)
             lastDirection = direction
             // The very first sample still knows the current and the charger, so the rate (and
@@ -211,7 +214,10 @@ class BatteryPercentEstimator {
         elapsedMs: Long
     ): Candidate {
         val currentMa = sample.currentMa
-        if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA && sample.voltageMillivolts > 0) {
+        // The pack current is enough on its own: it is in mA and the capacity is in mAh, so the
+        // share of charge over Δt does not need the voltage at all. Requiring a voltage used to
+        // push every reading without one into the "raw" branch, which froze the tenths.
+        if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA) {
             val signedMa = if (direction == BatteryDirection.CHARGING) abs(currentMa) else -abs(currentMa)
             val deltaPercent = signedMa * (elapsedMs / 3_600_000.0) / capacityMah * 100.0
             return Candidate(estimate + deltaPercent, SOURCE_CURRENT, CURRENT_CONFIDENCE)
@@ -251,30 +257,60 @@ class BatteryPercentEstimator {
         return delta
     }
 
-    private fun percentPerMinute(sample: BatterySample, percent: Double): Double {
-        if (lastDirection == BatteryDirection.CHARGING) {
-            val currentMa = sample.currentMa
-            if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA) {
-                // mA / mAh is 1/h, so this is a share of the pack per hour: divide to get %/min.
-                return abs(currentMa) / capacityMah * 100.0 / 60.0
-            }
+    private fun percentPerMinute(sample: BatterySample, percent: Double): Double =
+        percentPerMinuteFor(sample, percent, directionOf(sample))
+
+    /**
+     * Signed rate of change of the pack, in %/min. Charging is positive.
+     *
+     * The direction comes from the sample rather than from the previous iteration: on the very
+     * first reading (and right after the cable is plugged in) the stored direction is still the
+     * old one, and using it would report a *discharge* rate while the phone is filling — which
+     * used to freeze the window at zero and leave the readout stuck on `.0`.
+     */
+    private fun percentPerMinuteFor(
+        sample: BatterySample,
+        percent: Double = estimate,
+        direction: BatteryDirection = directionOf(sample)
+    ): Double {
+        val currentMa = sample.currentMa
+        if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA) {
+            // mA / mAh is 1/h, so this is a share of the pack per hour: divide to get %/min.
+            val magnitude = abs(currentMa) / capacityMah * 100.0 / 60.0
+            return if (direction == BatteryDirection.CHARGING) magnitude else -magnitude
+        }
+        if (direction == BatteryDirection.CHARGING) {
             return ratesFor(sample).percentPerMinute(capacityMah, percent)
         }
-        val currentMa = sample.currentMa
-        return if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA) {
-            -abs(currentMa) / capacityMah * 100.0 / 60.0
-        } else 0.0
+        return 0.0
     }
 
     /**
-     * Clamps a guess into the one-percent window the system reading allows, then truncates to a
-     * tenth so a value is only shown once it is genuinely reached (never rounds *up* past the
-     * next whole percent, never reports 100.0 before Android does).
+     * Clamps a guess into the window the system reading allows.
+     *
+     * The value itself stays **continuous** — deliberately not rounded here. Rounding the stored
+     * estimate to a tenth on every sample would throw away the fraction that has not been
+     * displayed yet, so the next integration step would start from the same place and the readout
+     * would never get past `92.0`. Only [reading] truncates, and it does so on the way out.
+     *
+     * How fast the value travels inside the window is decided by the *physics*, not by this clamp:
+     * the coulomb counter and the current integration move it by the charge that actually flowed,
+     * and the curve extrapolator by the share of a percent that has elapsed. The clamp only keeps
+     * any of them from disagreeing with Android's whole number by a full point.
      */
     private fun window(value: Double, raw: Int): Double {
-        val upper = if (raw >= 100) 100.0 else raw + WINDOW
-        val clamped = value.coerceIn(raw.toDouble(), upper)
-        return floor(clamped * 10.0 + 0.000_001) / 10.0
+        if (raw >= 100) return 100.0
+        return value.coerceIn(raw.toDouble(), raw + WINDOW)
+    }
+
+    /**
+     * Cut, never round: a tenth is only shown once it is genuinely reached, so the readout can
+     * never claim a level the pack has not got to yet. The epsilon absorbs binary floating point
+     * (`92.05 * 10` is `920.4999…`), which would otherwise lose a tenth on exact boundaries.
+     */
+    private fun truncateToTenth(value: Double): Double {
+        val clamped = value.coerceIn(0.0, 100.0)
+        return floor(clamped * 10.0 + 0.000_1) / 10.0
     }
 
     private fun integrate(previousUah: Int, currentUah: Int): Double? {
@@ -351,7 +387,7 @@ class BatteryPercentEstimator {
         confidence: Double,
         direction: BatteryDirection
     ) = PreciseBatteryReading(
-        percent = percent.coerceIn(0.0, 100.0),
+        percent = truncateToTenth(percent),
         rawPercent = raw,
         source = source,
         confidence = confidence,
@@ -373,6 +409,7 @@ class BatteryPercentEstimator {
 
         /** How much of the next whole percent the estimate may anticipate. */
         const val WINDOW = 0.9
+
 
         private const val COULOMB_MAX_DRIFT = 1.6
         private const val MAX_COUNTER_STEP_MAH = 400.0

@@ -67,6 +67,8 @@ object SettingsKeys {
     const val CHARGING_STATS_ENABLED = "charging_stats_enabled"
     const val CHARGING_LEARNED_PROFILE = "charging_learned_profile"
     const val CHARGING_CALIBRATION_ENABLED = "charging_calibration_enabled"
+    const val CHARGING_PERFORMANCE_PLAN = "charging_performance_plan"
+    const val CHARGING_BATTERY_CONFIG = "charging_battery_config"
     const val VPN_DETECTION_MODE = "vpn_detection_mode"
     const val VPN_DISABLED_PROVIDERS = "vpn_disabled_providers"
     const val VPN_PROVIDER_PRIORITY = "vpn_provider_priority"

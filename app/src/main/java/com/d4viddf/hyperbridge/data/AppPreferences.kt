@@ -563,6 +563,37 @@ class AppPreferences internal constructor(
     suspend fun setChargingCalibrationEnabled(enabled: Boolean) =
         save(SettingsKeys.CHARGING_CALIBRATION_ENABLED, enabled.toString())
 
+    /** How often the charging island re-reads the battery (default: only when Android says so). */
+    val chargingPerformancePlanFlow: Flow<com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_PERFORMANCE_PLAN).map {
+            com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.fromName(it)
+        }
+
+    suspend fun setChargingPerformancePlan(plan: com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan) =
+        save(SettingsKeys.CHARGING_PERFORMANCE_PLAN, plan.name)
+
+    /** Battery facts the user confirmed on first run (capacity, cells, usage). */
+    val chargingBatteryConfigFlow: Flow<com.d4viddf.hyperbridge.service.charging.BatteryConfiguration> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_BATTERY_CONFIG).map {
+            com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.decode(it)
+        }
+
+    suspend fun setChargingBatteryConfig(config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration) =
+        save(
+            SettingsKeys.CHARGING_BATTERY_CONFIG,
+            com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.encode(config)
+        )
+
+    fun getChargingBatteryConfigSync(): com.d4viddf.hyperbridge.service.charging.BatteryConfiguration =
+        com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.decode(
+            memoryCache[SettingsKeys.CHARGING_BATTERY_CONFIG]
+        )
+
+    fun getChargingPerformancePlanSync(): com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan =
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.fromName(
+            memoryCache[SettingsKeys.CHARGING_PERFORMANCE_PLAN]
+        )
+
     suspend fun setChargingLearnedProfile(profile: com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile) =
         save(SettingsKeys.CHARGING_LEARNED_PROFILE, profile.encode())
 

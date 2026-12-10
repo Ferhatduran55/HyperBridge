@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +24,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BatteryChargingFull
+import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -32,11 +36,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -53,6 +59,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
@@ -110,6 +117,17 @@ fun ChargingSettingsScreen(
     val calibrationEnabled by preferences.chargingCalibrationEnabledFlow.collectAsState(
         initial = true
     )
+    val performancePlan by preferences.chargingPerformancePlanFlow.collectAsState(
+        initial = com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.DEFAULT
+    )
+    val batteryConfig by preferences.chargingBatteryConfigFlow.collectAsState(
+        initial = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.DEFAULT
+    )
+    // First run: the setup flow opens itself once so the numbers start out right.
+    var showSetup by remember { mutableStateOf(false) }
+    LaunchedEffect(batteryConfig.configured) {
+        if (!batteryConfig.configured) showSetup = true
+    }
     var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
     var calibrationReset by remember { mutableStateOf(false) }
 
@@ -131,13 +149,25 @@ fun ChargingSettingsScreen(
         statsEnabled = statsEnabled,
         calibrationEnabled = calibrationEnabled,
         calibration = calibration,
+        performancePlan = performancePlan,
+        onPerformancePlanChange = { scope.launch { preferences.setChargingPerformancePlan(it) } },
+        batteryConfig = batteryConfig,
+        onOpenSetup = { showSetup = true },
         onCalibrationEnabledChange = { scope.launch { preferences.setChargingCalibrationEnabled(it) } },
         onResetCalibration = {
             scope.launch {
+                // Wipe the live learner first (it holds the coverage in RAM), then the stored copy.
+                ChargingIslandController.requestCalibrationReset()
                 preferences.setChargingLearnedProfile(
                     com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.EMPTY
                 )
+                calibration = CalibrationProgress.EMPTY
                 calibrationReset = !calibrationReset
+                android.widget.Toast.makeText(
+                    context,
+                    context.getString(R.string.charging_calibration_reset_done),
+                    android.widget.Toast.LENGTH_SHORT
+                ).show()
             }
         },
         onDecimalPercentChange = { scope.launch { preferences.setChargingDecimalPercent(it) } },
@@ -164,6 +194,12 @@ fun ChargingSettingsContent(
     statsEnabled: Boolean = true,
     calibrationEnabled: Boolean = true,
     calibration: CalibrationProgress = CalibrationProgress.EMPTY,
+    performancePlan: com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan =
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.DEFAULT,
+    onPerformancePlanChange: (com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan) -> Unit = {},
+    batteryConfig: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration =
+        com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.DEFAULT,
+    onOpenSetup: () -> Unit = {},
     onCalibrationEnabledChange: (Boolean) -> Unit = {},
     onResetCalibration: () -> Unit = {},
     onDecimalPercentChange: (Boolean) -> Unit = {},
@@ -504,6 +540,10 @@ fun ChargingSettingsContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            BatteryConfigCard(config = batteryConfig, onOpen = onOpenSetup)
+
+            Spacer(modifier = Modifier.height(16.dp))
+
             CalibrationCard(
                 enabled = calibrationEnabled,
                 progress = calibration,
@@ -511,7 +551,30 @@ fun ChargingSettingsContent(
                 onReset = onResetCalibration
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            PerformancePlanCard(
+                selected = performancePlan,
+                onSelect = onPerformancePlanChange
+            )
+
             Spacer(modifier = Modifier.height(32.dp))
+        }
+    }
+
+    if (showSetup) {
+        ModalBottomSheet(
+            onDismissRequest = { showSetup = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            BatteryConfigurationSheet(
+                initial = batteryConfig,
+                onDismiss = { showSetup = false },
+                onSave = {
+                    scope.launch { preferences.setChargingBatteryConfig(it) }
+                    showSetup = false
+                }
+            )
         }
     }
 
@@ -696,10 +759,29 @@ private fun CalibrationCard(
                 modifier = Modifier.padding(horizontal = 20.dp),
                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
             )
+            var resetDialogOpen by remember { mutableStateOf(false) }
+            if (resetDialogOpen) {
+                AlertDialog(
+                    onDismissRequest = { resetDialogOpen = false },
+                    title = { Text(stringResource(R.string.charging_calibration_reset)) },
+                    text = { Text(stringResource(R.string.charging_calibration_reset_desc)) },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            resetDialogOpen = false
+                            onReset()
+                        }) { Text(stringResource(R.string.charging_calibration_reset_confirm)) }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { resetDialogOpen = false }) {
+                            Text(stringResource(android.R.string.cancel))
+                        }
+                    }
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onReset() }
+                    .clickable { resetDialogOpen = true }
                     .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -716,10 +798,150 @@ private fun CalibrationCard(
                     )
                 }
                 Icon(
-                    imageVector = Icons.Default.ChevronRight,
+                    imageVector = Icons.Outlined.DeleteOutline,
+                    contentDescription = stringResource(R.string.charging_calibration_reset),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Shows what the app believes about this pack, and reopens the setup flow so it can be corrected
+ * later (a battery replacement makes every stored figure wrong).
+ */
+@Composable
+private fun BatteryConfigCard(
+    config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration,
+    onOpen: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { onOpen() }
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.BatteryStd,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.width(20.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(
+                        if (config.configured) R.string.battery_setup_recalibrate
+                        else R.string.battery_setup_run
+                    ),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = if (config.configured) {
+                        stringResource(
+                            R.string.battery_setup_pack_summary,
+                            config.effectiveCapacityMah,
+                            config.nominalPackVolts
+                        )
+                    } else {
+                        stringResource(R.string.battery_setup_run_desc)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Icon(
+                imageVector = Icons.Default.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+/**
+ * Lets the user trade smoothness for power. "System default" is selected out of the box and adds
+ * no work at all, so a user who never opens this screen keeps exactly the upstream behaviour.
+ */
+@Composable
+private fun PerformancePlanCard(
+    selected: com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan,
+    onSelect: (com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan) -> Unit
+) {
+    val plans = com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.entries
+    val labels = mapOf(
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.SYSTEM to
+            (R.string.charging_plan_system to R.string.charging_plan_system_desc),
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.BALANCED to
+            (R.string.charging_plan_balanced to R.string.charging_plan_balanced_desc),
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.PRECISE to
+            (R.string.charging_plan_precise to R.string.charging_plan_precise_desc)
+    )
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(vertical = 16.dp)) {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Speed,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                Spacer(Modifier.width(20.dp))
+                Column {
+                    Text(
+                        stringResource(R.string.charging_plan),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.charging_plan_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            plans.forEach { plan ->
+                val (title, desc) = labels[plan] ?: return@forEach
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .selectable(
+                            selected = plan == selected,
+                            onClick = { onSelect(plan) },
+                            role = Role.RadioButton
+                        )
+                        .padding(horizontal = 20.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(selected = plan == selected, onClick = { onSelect(plan) })
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            stringResource(title),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            stringResource(desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
         }
     }
@@ -990,6 +1212,7 @@ fun ChargingSettingsPreview() {
             statsEnabled = true,
             calibrationEnabled = true,
             calibration = CalibrationProgress.EMPTY,
+            performancePlan = com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.DEFAULT,
             onLeftDesignChange = {},
             onRightDesignChange = {},
             onShowExpandedProgressBarChange = {},

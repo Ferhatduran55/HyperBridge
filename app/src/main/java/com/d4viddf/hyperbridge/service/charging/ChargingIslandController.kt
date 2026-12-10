@@ -84,6 +84,11 @@ class ChargingIslandController(
 
     @Volatile private var statsEnabled = true
     @Volatile private var calibrationEnabled = true
+    @Volatile private var plan = ChargingPerformancePlan.DEFAULT
+    /** Plugged in but the load is winning; statistics and the UI label the session accordingly. */
+    @Volatile private var supplyLimited = false
+    /** What the user confirmed about their pack; fed to the learner and the estimator. */
+    @Volatile private var batteryConfig = BatteryConfiguration.DEFAULT
     @Volatile private var calibrationProgress: CalibrationProgress = CalibrationProgress.EMPTY
     private var shownState: ChargingState? = null
     private var notificationPosted = false
@@ -112,6 +117,10 @@ class ChargingIslandController(
         islandEnabled = preferences.getChargingIslandEnabledSync()
         statsEnabled = preferences.getChargingStatsEnabledSync()
         calibrationEnabled = preferences.getChargingCalibrationEnabledSync()
+        plan = preferences.getChargingPerformancePlanSync()
+        batteryConfig = preferences.getChargingBatteryConfigSync()
+        calibrationLearner.configuration = batteryConfig
+        activeController = this
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
         estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
@@ -128,6 +137,26 @@ class ChargingIslandController(
                 calibrationEnabled = on
                 // What was already learned stays valid; the switch only stops new samples.
                 estimator.learnedProfile = if (on) calibrationLearner.snapshot() else LearnedBatteryProfile.EMPTY
+            }
+        }
+        scope.launch {
+            preferences.chargingBatteryConfigFlow.collectLatest { config ->
+                batteryConfig = config
+                calibrationLearner.configuration = config
+                estimator.learnedProfile = calibrationLearner.snapshot()
+                refresh()
+            }
+        }
+        scope.launch {
+            preferences.chargingPerformancePlanFlow.collectLatest { newPlan ->
+                val changed = newPlan != plan
+                plan = newPlan
+                // Re-shape the polling loop, if it is running at all.
+                if (changed) {
+                    pollJob?.cancel()
+                    pollJob = null
+                    if (enabled) ensurePolling()
+                }
             }
         }
         scope.launch {
@@ -167,6 +196,11 @@ class ChargingIslandController(
      * The battery broadcast is needed both to draw the island and to record statistics, so the
      * receiver stays registered while either of them is on. That way a user who turns the island
      * off but keeps statistics enabled still gets charge/discharge history.
+     *
+     * When **both** are off this becomes a strict no-op, which is what makes "off" mean off:
+     * the receiver is unregistered, the polling job cancelled, the notification withdrawn and no
+     * further battery reads are made, so nothing behind the feature can keep a wakelock or burn
+     * cycles. That invariant is asserted by [isFullyIdle] and covered by a unit test.
      */
     private fun syncListening() {
         val shouldListen = islandEnabled || statsEnabled
@@ -175,16 +209,30 @@ class ChargingIslandController(
             registerReceiver()
         } else {
             unregisterReceiver()
+            stopPolling()
             scope.launch { mutex.withLock { clear() } }
         }
         if (shouldListen) scope.launch { refresh() }
     }
 
-    fun stop() {
-        enabled = false
-        unregisterReceiver()
+    /** Cancels the extra polling loop without touching the receiver (used on stop and on disable). */
+    private fun stopPolling() {
         pollJob?.cancel()
         pollJob = null
+    }
+
+    /**
+     * True when the feature holds no resources at all: no receiver, no polling, no notification.
+     * Exposed so the "disabled means idle" guarantee can be checked instead of assumed.
+     */
+    fun isFullyIdle(): Boolean =
+        !enabled && !receiverRegistered && pollJob?.isActive != true && !notificationPosted
+
+    fun stop() {
+        if (activeController === this) activeController = null
+        enabled = false
+        unregisterReceiver()
+        stopPolling()
         recentCurrentSamples.clear()
         shownState = null
         estimator.reset()
@@ -217,9 +265,20 @@ class ChargingIslandController(
         }
     }
 
+    /** Drops everything learned, in memory and on disk, and re-arms the estimator with defaults. */
+    private fun resetCalibration() {
+        calibrationLearner.reset()
+        estimator.learnedProfile = LearnedBatteryProfile.EMPTY
+        calibrationProgress = CalibrationProgress.EMPTY
+        profileWriteCounter = 0
+        publishLive(lastLiveState)
+        scope.launch { runCatching { preferences.setChargingLearnedProfile(LearnedBatteryProfile.EMPTY) } }
+    }
+
     private fun publishLive(state: ChargingState?) {
         lastLiveState = state
         lastCalibrationProgress = calibrationProgress
+        lastConfiguration = batteryConfig
     }
 
     private suspend fun persist(session: BatterySession) {
@@ -265,8 +324,16 @@ class ChargingIslandController(
         if (plugged == 0) {
             recentCurrentSamples.clear()
             // Sample the unplugged state too: it closes the charge session and opens the
-            // discharge one, which is what the consumption statistics are made of.
-            trackSession(batterySample(plugged = 0, status = BatteryManager.BATTERY_STATUS_DISCHARGING))
+            // discharge one (that is what the consumption statistics are made of) and it keeps
+            // the estimator's clock and current integration running, so the tenths keep moving
+            // while the phone is unplugged instead of coming back frozen on `.0`.
+            val discharging = batterySample(
+                plugged = 0,
+                status = BatteryManager.BATTERY_STATUS_DISCHARGING,
+                current = batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
+            )
+            val precise = estimator.update(discharging)
+            trackSession(discharging, precise)
             publishLive(null)
             return null
         }
@@ -314,7 +381,10 @@ class ChargingIslandController(
             designCapacityMah = designCapacityMah,
             speedMode = design.speedMode,
             precise = precise
-        )?.also { publishLive(it) }
+        )?.also {
+            supplyLimited = it.isSupplyLimited
+            publishLive(it)
+        }
     }
 
     /** Builds a platform-independent sample for the estimator and the session tracker. */
@@ -378,7 +448,7 @@ class ChargingIslandController(
         if (sample != null) {
             val magnitude = kotlin.math.abs(sample.toLong()).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
             if (magnitude > 0) {
-                if (recentCurrentSamples.size >= MAX_CURRENT_SAMPLES) {
+                if (recentCurrentSamples.size >= plan.currentWindow) {
                     recentCurrentSamples.removeFirst()
                 }
                 recentCurrentSamples.addLast(magnitude)
@@ -415,14 +485,37 @@ class ChargingIslandController(
         if (state != shownState || !notificationPosted) render(state)
     }
 
+    /**
+     * Polls only when the selected [ChargingPerformancePlan] asks for it, and only while that extra
+     * work can change something: charging, or plugged in but draining (heavy load). With the
+     * default [ChargingPerformancePlan.SYSTEM] plan this is a no-op, so the island costs exactly
+     * what the plain broadcast-driven island costs.
+     */
     private fun ensurePolling() {
+        if (!plan.pollingEnabled) {
+            pollJob?.cancel()
+            pollJob = null
+            return
+        }
         if (pollJob?.isActive == true) return
         pollJob = scope.launch {
             while (isActive) {
-                delay(POLL_INTERVAL_MS.milliseconds)
+                delay(plan.pollIntervalMs.milliseconds)
+                // Reacting to a load the charger cannot cover is the whole point of the faster
+                // plans: keep reading while plugged in, not just while the status says "charging".
+                if (!plan.adaptiveRefresh && !isActivelyCharging()) return@launch
                 refresh()
             }
         }
+    }
+
+    /** True while plugged and either gaining charge or clearly losing it under load. */
+    private fun isActivelyCharging(): Boolean {
+        val state = lastLiveState
+        if (state != null) return state.isCharging || state.isSupplyLimited
+        // No state yet (first tick): fall back to the broadcast we have.
+        val intent = lastBatteryIntent ?: return false
+        return intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
     }
 
     private suspend fun render(state: ChargingState) {
@@ -545,14 +638,32 @@ class ChargingIslandController(
         var lastCalibrationProgress: CalibrationProgress = CalibrationProgress.EMPTY
             private set
 
+        /** Latest battery configuration the user confirmed, for the settings card. */
+        var lastConfiguration: BatteryConfiguration = BatteryConfiguration.DEFAULT
+            private set
+
+        /** Set while a live controller is running so the settings screen can reset it. */
+        @Volatile
+        private var activeController: ChargingIslandController? = null
+
+        /**
+         * Forgets the learned curve immediately, in memory as well as on disk.
+         *
+         * Clearing the stored profile alone is not enough: the running controller keeps its
+         * learner in RAM, so the card would keep showing the old coverage until the process
+         * died — which is why "reset" used to look like it did nothing.
+         */
+        fun requestCalibrationReset() {
+            activeController?.resetCalibration()
+        }
+
         /** Reserved controller-owned ID; periodic orphan cleanup must leave this notification alone. */
         val NOTIFICATION_ID = ChargingTranslator.BUSINESS.hashCode()
         val LOCKSCREEN_NOTIFICATION_ID = (ChargingTranslator.BUSINESS + "_lockscreen").hashCode()
-        private const val POLL_INTERVAL_MS = 5_000L
         private const val MAX_CURRENT_SAMPLES = 4
 
-        /** Persist the learned curve roughly once a minute at the 5 s poll rate. */
-        private const val PROFILE_WRITE_INTERVAL = 12
+        /** Persist the learned curve roughly once a minute at a 1 Hz poll rate. */
+        private const val PROFILE_WRITE_INTERVAL = 60
 
         private const val ACTION_QUICK_CHARGE_TYPE = "miui.intent.action.ACTION_QUICK_CHARGE_TYPE"
         private const val EXTRA_POWER_MAX = "miui.intent.extra.POWER_MAX"
