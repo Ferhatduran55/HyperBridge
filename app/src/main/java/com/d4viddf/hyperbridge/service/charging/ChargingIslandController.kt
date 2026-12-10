@@ -70,6 +70,9 @@ class ChargingIslandController(
     private val recentCurrentSamples = ArrayDeque<Int>(MAX_CURRENT_SAMPLES)
     private val designCapacityMah: Int by lazy { readDesignCapacityMah(context) }
 
+    /** Platform power-model constants, read once; they are static for the life of the process. */
+    private val powerProfileConstants: List<Pair<String, Int>> by lazy { readPowerProfileConstants(context) }
+
     /** Fuses the coarse system percentage with the gauge counter into a one-decimal value. */
     private val estimator = BatteryPercentEstimator()
     private val statsRepository: BatteryStatsRepository by lazy {
@@ -84,6 +87,9 @@ class ChargingIslandController(
     }
 
     @Volatile private var statsEnabled = true
+
+    /** Last raw CURRENT_NOW exactly as the kernel returned it, for the diagnostics panel. */
+    @Volatile private var lastRawCurrent: Int = 0
     @Volatile private var calibrationEnabled = true
     @Volatile private var plan = ChargingPerformancePlan.DEFAULT
     /** Plugged in but the load is winning; statistics and the UI label the session accordingly. */
@@ -326,6 +332,29 @@ class ChargingIslandController(
         lastLiveState = state
         lastCalibrationProgress = calibrationProgress
         lastConfiguration = batteryConfig
+        publishDeviceReadings()
+    }
+
+    /**
+     * Mirrors what the phone reported, so the diagnostics panel can show a real evidence trail.
+     * Cheap: a handful of assignments from values already in hand.
+     */
+    private fun publishDeviceReadings() {
+        val anchors = calibrationLearner.voltageAnchors
+        lastDeviceReadings = DeviceReadings(
+            deviceLabel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim(),
+            androidLabel = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            systemCapacityMah = designCapacityMah,
+            configuredCapacityMah = batteryConfig.effectiveCapacityMah,
+            currentUnitLabel = DeviceReadings.currentUnitFor(lastRawCurrent),
+            rawCurrent = lastRawCurrent,
+            emptyVolts = anchors.restingEmptyVolts,
+            fullVolts = anchors.restingFullVolts,
+            chargingFullVolts = anchors.chargingFullVolts,
+            sagVolts = anchors.restingSagVolts,
+            voltageSamples = anchors.samples,
+            powerProfileConstants = powerProfileConstants
+        )
     }
 
     private suspend fun persist(session: BatterySession) {
@@ -403,6 +432,7 @@ class ChargingIslandController(
             ?.takeIf { it != 0 && it != Int.MIN_VALUE && it != Int.MAX_VALUE }
             ?: batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
                 ?.takeIf { it != 0 && it != Int.MIN_VALUE && it != Int.MAX_VALUE }
+        lastRawCurrent = rawCurrentNow ?: 0
         val smoothedCurrent = smoothCurrent(rawCurrentNow)
 
         val quickChargeIntent = lastQuickChargeIntent ?: runCatching {
@@ -724,6 +754,15 @@ class ChargingIslandController(
         var lastMeasuredCapacityMah: Int? = null
             private set
 
+        /**
+         * The last raw values the phone reported, for the diagnostics panel. Kept as-is on
+         * purpose: when a figure looks wrong, the useful evidence is what the kernel said, not
+         * what the app made of it.
+         */
+        @Volatile
+        var lastDeviceReadings: DeviceReadings = DeviceReadings()
+            private set
+
         /** Set while a live controller is running so the settings screen can reset it. */
         @Volatile
         private var activeController: ChargingIslandController? = null
@@ -761,6 +800,30 @@ class ChargingIslandController(
         private const val EXTRA_CHARGE_COUNTER = "charge_counter"
 
         @SuppressLint("PrivateApi")
+        /**
+         * The constants `PowerProfile` publishes: battery capacity and the average power draw of
+         * the major components, in mW. Android vendors fill these in themselves, so they are the
+         * phone's own statement about its power model — worth showing when a rate looks odd.
+         */
+        private fun readPowerProfileConstants(context: Context): List<Pair<String, Int>> = runCatching {
+            val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
+            val profile = powerProfileClass.getConstructor(Context::class.java)
+                .newInstance(context)
+            POWER_PROFILE_KEYS.mapNotNull { key ->
+                runCatching {
+                    val method = powerProfileClass.getMethod("getAveragePower", String::class.java)
+                    val value = method.invoke(profile, key) as? Double
+                    value?.toInt()?.takeIf { it > 0 }?.let { key to it }
+                }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+
+        /** Component profiles worth surfacing; anything else would be noise. */
+        private val POWER_PROFILE_KEYS = listOf(
+            "cpu.active", "cpu.idle", "wifi.on", "wifi.active",
+            "gps.on", "bluetooth.on", "screen.on", "radio.active", "radio.on"
+        )
+
         private fun readDesignCapacityMah(context: Context): Int = runCatching {
             val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
             val powerProfile = powerProfileClass.getConstructor(Context::class.java).newInstance(context)
