@@ -1919,7 +1919,7 @@
     <string name="charging_plan_balanced_desc">One extra read a second while charging or plugged in. Smooth tenths at a small cost.</string>
     <string name="charging_plan_precise">Precise</string>
     <string name="charging_plan_precise_desc">Four reads a second. Smoothest readout, highest power draw.</string>
-    <string name="charging_supply_limited">Charger can\\'t keep up</string>
+    <string name="charging_supply_limited">Charger can\'t keep up</string>
     <string name="charging_supply_limited_short">Insufficient power</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_skip">Skip</string>
