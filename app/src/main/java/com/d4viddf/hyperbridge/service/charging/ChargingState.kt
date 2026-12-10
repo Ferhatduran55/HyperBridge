@@ -26,7 +26,13 @@ data class ChargingState(
     /** 0..1 trust in [precisePercent]; used to decide whether to show a decimal at all. */
     val percentConfidence: Double = 0.0,
     /** Live rate in %/min, signed: positive while charging. 0 when unknown. */
-    val percentPerMinute: Double = 0.0
+    val percentPerMinute: Double = 0.0,
+    /**
+     * Plugged in, but the pack is still emptying: the charger cannot keep up with the load
+     * (gaming, camera, hotspot). Xiaomi keeps reporting "charging" in this state, so the only
+     * reliable signal is a negative net current.
+     */
+    val isSupplyLimited: Boolean = false
 ) {
     /**
      * Whole-number value for progress bars and rings. Truncated, not rounded: the fraction is
@@ -52,6 +58,9 @@ object ChargingStateResolver {
 
     /** Below this confidence the fused reading is treated as noise and the whole number is shown. */
     private const val MIN_DISPLAYED_CONFIDENCE = 0.35
+
+    /** Below this net current the charger is no longer winning: the phone is running off the pack. */
+    private const val SUPPLY_LIMITED_MA = 60
 
     /** Returns null when the phone is not on a charger. */
     fun resolve(
@@ -142,7 +151,10 @@ object ChargingStateResolver {
                     powerMaxWatts = powerMaxWatts,
                     quickChargeType = quickChargeType
                 )
-            } else 0.0
+            } else 0.0,
+            // Plugged in but the pack still empties: the charger is losing to the load. Xiaomi
+            // happily keeps reporting "charging" here, so the negative net current is the signal.
+            isSupplyLimited = plugged != 0 && (currentNow ?: 0) <= -SUPPLY_LIMITED_MA
         )
     }
 

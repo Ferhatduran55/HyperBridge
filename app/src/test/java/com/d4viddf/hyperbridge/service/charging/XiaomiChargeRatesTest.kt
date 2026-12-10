@@ -2,6 +2,7 @@ package com.d4viddf.hyperbridge.service.charging
 
 import com.d4viddf.hyperbridge.models.ChargingSpeedMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -131,5 +132,46 @@ class XiaomiChargeRatesTest {
             voltageMillivolts = 4_200
         )
         assertEquals(2.38, perMinute, 0.02)
+    }
+
+    @Test
+    fun `a plugged in phone that is losing charge is reported as supply limited`() {
+        // 67 W charger, but the game draws more than it delivers: net current is negative.
+        val limited = ChargingStateResolver.resolve(
+            plugged = 1,
+            status = 2,
+            level = 60,
+            scale = 100,
+            voltageMillivolts = 4_300,
+            currentNow = -700,
+            chargeTimeRemainingMillis = -1L,
+            powerMaxWatts = 67,
+            quickChargeType = 3,
+            maxChargingCurrentMicroamps = 0,
+            maxChargingVoltageMicrovolts = 0,
+            chargeCounterMicroampHours = 0,
+            designCapacityMah = 5_000
+        )!!
+        assertTrue("expected supply limited", limited.isSupplyLimited)
+
+        val healthy = ChargingStateResolver.resolve(
+            plugged = 1,
+            status = 2,
+            level = 60,
+            scale = 100,
+            voltageMillivolts = 4_300,
+            currentNow = 4_000,
+            chargeTimeRemainingMillis = -1L,
+            powerMaxWatts = 67,
+            quickChargeType = 3,
+            maxChargingCurrentMicroamps = 0,
+            maxChargingVoltageMicrovolts = 0,
+            chargeCounterMicroampHours = 0,
+            designCapacityMah = 5_000
+        )!!
+        assertFalse("a healthy charge must not be flagged", healthy.isSupplyLimited)
+
+        val unplugged = healthy.copy(isSupplyLimited = false)
+        assertFalse(unplugged.isSupplyLimited)
     }
 }

@@ -78,10 +78,15 @@ data class LearnedBandProfile(
     val percentHigh: Int,
     val coverageBits: Long,
     val coverageBitsHigh: Long,
-    val updatedAtMs: Long
+    val updatedAtMs: Long,
+    /**
+     * Evidence required before these rates outvote the Xiaomi table. Comes from the user's
+     * declared usage profile: a heavily loaded phone sees noisier current, so it needs more.
+     */
+    val minSamplesForProfile: Int = ChargeProfileLearner.MIN_SAMPLES_FOR_PROFILE
 ) {
     /** True once there is enough data to trust the learned rates over the Xiaomi defaults. */
-    val isUsable: Boolean get() = samples >= ChargeProfileLearner.MIN_SAMPLES_FOR_PROFILE
+    val isUsable: Boolean get() = samples >= minSamplesForProfile
 
     /** Fraction (0..1) of the charge curve observed. */
     val coverage: Double get() = coverageOf(coverageBits, coverageBitsHigh)
@@ -89,7 +94,7 @@ data class LearnedBandProfile(
     /** 0..1 blend factor: more samples and more coverage means the learned curve wins. */
     val confidence: Double
         get() {
-            val sampleScore = (samples.toDouble() / (ChargeProfileLearner.MIN_SAMPLES_FOR_PROFILE * 4)).coerceIn(0.0, 1.0)
+            val sampleScore = (samples.toDouble() / (minSamplesForProfile * 4)).coerceIn(0.0, 1.0)
             return (coverage * 0.55 + sampleScore * 0.45).coerceIn(0.0, 1.0)
         }
 
@@ -113,7 +118,8 @@ data class LearnedBandProfile(
         percentHigh,
         coverageBits.toString(16),
         coverageBitsHigh.toString(16),
-        updatedAtMs
+        updatedAtMs,
+        minSamplesForProfile
     ).joinToString(";")
 
     companion object {
@@ -126,7 +132,9 @@ data class LearnedBandProfile(
 
         fun decode(encoded: String): LearnedBandProfile? {
             val parts = encoded.split(';')
-            if (parts.size != 14 || parts[0] != VERSION) return null
+            // v1 bands written before usage profiles existed have no threshold field: accept both
+            // widths so an upgrade never throws away what the user already calibrated.
+            if (parts.size !in 14..15 || parts[0] != VERSION) return null
             val band = ChargerBand.decodeKey(parts[1]) ?: return null
             return LearnedBandProfile(
                 band = band,
@@ -141,7 +149,9 @@ data class LearnedBandProfile(
                 percentHigh = parts[10].toIntOrNull() ?: return null,
                 coverageBits = parts[11].toLongOrNull(16) ?: return null,
                 coverageBitsHigh = parts[12].toLongOrNull(16) ?: return null,
-                updatedAtMs = parts[13].toLongOrNull() ?: return null
+                updatedAtMs = parts[13].toLongOrNull() ?: return null,
+                minSamplesForProfile = parts.getOrNull(14)?.toIntOrNull()
+                    ?: ChargeProfileLearner.MIN_SAMPLES_FOR_PROFILE
             )
         }
     }
@@ -229,11 +239,26 @@ data class CalibrationProgress(
  * band, and the result is a handful of integers.
  */
 class ChargeProfileLearner(
-    private val minSamplesForProfile: Int = MIN_SAMPLES_FOR_PROFILE
+    /** Evidence the learner needs before it trusts a band; raised for heavy-use profiles. */
+    private var minSamplesForProfile: Int = MIN_SAMPLES_FOR_PROFILE
 ) {
 
     private val bands = mutableMapOf<String, MutableBand>()
     private var deviceCapacityMah = 0
+
+    /**
+     * What the user told us on first run. It does not just decorate the UI: the capacity the
+     * estimator divides by, and how much evidence a band needs before it is believed, both come
+     * from here.
+     */
+    var configuration: BatteryConfiguration = BatteryConfiguration.DEFAULT
+        set(value) {
+            field = value
+            minSamplesForProfile = value.usageProfile.minSamplesForTrust
+            if (value.effectiveCapacityMah in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH) {
+                deviceCapacityMah = value.effectiveCapacityMah
+            }
+        }
 
     private class MutableBand(val band: ChargerBand) {
         var ccSumMa = 0.0
@@ -264,7 +289,10 @@ class ChargeProfileLearner(
      * consumption baseline instead. Silently ignores samples that cannot teach anything.
      */
     fun onSample(sample: BatterySample, currentMa: Double?) {
-        if (sample.designCapacityMah in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH) {
+        // A capacity the user confirmed outranks the rounded figure PowerProfile reports.
+        if (!configuration.configured &&
+            sample.designCapacityMah in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH
+        ) {
             deviceCapacityMah = sample.designCapacityMah
         }
         val current = currentMa ?: return
@@ -386,7 +414,8 @@ class ChargeProfileLearner(
             percentHigh = percentHigh,
             coverageBits = lowBits,
             coverageBitsHigh = highBits,
-            updatedAtMs = updatedAtMs
+            updatedAtMs = updatedAtMs,
+            minSamplesForProfile = minSamplesForProfile
         )
     }
 

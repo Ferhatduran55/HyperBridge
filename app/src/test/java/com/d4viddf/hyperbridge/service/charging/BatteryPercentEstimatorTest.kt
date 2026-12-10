@@ -159,4 +159,75 @@ class BatteryPercentEstimatorTest {
         // The counter disagrees with the system reading, so it is clamped into the 80.x window.
         assertTrue(reading.percent in 80.0..81.0)
     }
+
+    // --- decimals must actually move --------------------------------------------
+
+    private fun sampleAt(t: Long, raw: Int, currentMa: Double?, plugged: Int = 1, status: Int = 2) =
+        BatterySample(
+            timestampMs = t,
+            rawPercent = raw,
+            chargeCounterMicroampHours = null,
+            currentMa = currentMa,
+            voltageMillivolts = 4_300,
+            status = status,
+            plugged = plugged,
+            powerMaxWatts = 67,
+            quickChargeType = 3,
+            designCapacityMah = 5_000
+        )
+
+    @Test
+    fun `a slow charge advances the tenths instead of freezing on point zero`() {
+        // 180 mA into 5 Ah is 0.6 %/min: one tenth roughly every ten seconds.
+        val estimator = BatteryPercentEstimator()
+        estimator.update(sampleAt(0, 92, 180.0))
+        val seen = mutableListOf<Double>()
+        var t = 0L
+        repeat(60) {
+            t += 5_000
+            seen += estimator.update(sampleAt(t, 92, 180.0))!!.percent
+        }
+        // 5 minutes at 0.6 %/min is 3 whole points, so it must walk the window, not sit on .0.
+        assertTrue("no movement at all: ${seen.distinct()}", seen.distinct().size >= 4)
+        assertEquals(92.0, seen.first(), 0.05)
+        assertTrue("ran past the window: ${seen.max()}", seen.max() <= 92.9)
+        seen.zipWithNext().forEach { (a, b) -> assertTrue("went backwards: $a -> $b", b >= a) }
+    }
+
+    @Test
+    fun `the tenths keep moving when the phone is unplugged`() {
+        val estimator = BatteryPercentEstimator()
+        estimator.update(sampleAt(0, 60, -420.0, plugged = 0, status = 3))
+        val seen = mutableListOf<Double>()
+        var t = 0L
+        repeat(40) {
+            t += 5_000
+            seen += estimator.update(sampleAt(t, 60, -420.0, plugged = 0, status = 3))!!.percent
+        }
+        assertTrue("frozen while discharging: ${seen.distinct()}", seen.distinct().size > 3)
+    }
+
+    @Test
+    fun `a reading without a voltage still integrates the current`() {
+        val estimator = BatteryPercentEstimator()
+        estimator.update(
+            BatterySample(0, 50, null, 3_000.0, voltageMillivolts = 0, status = 2, plugged = 1, designCapacityMah = 5_000)
+        )
+        var last = 0.0
+        repeat(20) {
+            last = estimator.update(
+                BatterySample(it * 5_000L + 5_000L, 50, null, 3_000.0, 0, 2, 1, designCapacityMah = 5_000)
+            )!!.percent
+        }
+        assertTrue("voltage-gated integration stalled: $last", last > 50.0)
+    }
+
+    @Test
+    fun `the estimate never anticipates more than the pack could have moved`() {
+        val estimator = BatteryPercentEstimator()
+        estimator.update(sampleAt(0, 80, 100.0))
+        // Ten seconds at 1.2 %/min is 0.2 % — it must not leap to the far end of the window.
+        val after = estimator.update(sampleAt(10_000, 80, 100.0))!!.percent
+        assertTrue("jumped too far: $after", after <= 80.3)
+    }
 }

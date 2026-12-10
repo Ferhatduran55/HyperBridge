@@ -10,7 +10,9 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "com.d4viddf.hyperbridge"
+        // The debug build uses its own application id so it can be installed side by side with
+        // a release/store build instead of colliding with it.
+        applicationIdSuffix = ".debug"
         minSdk = 35
         targetSdk = 37
         versionCode = 48
