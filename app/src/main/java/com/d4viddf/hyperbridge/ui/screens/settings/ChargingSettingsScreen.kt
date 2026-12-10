@@ -860,11 +860,23 @@ private fun BatteryConfigCard(
                 )
                 Text(
                     text = if (config.configured) {
-                        stringResource(
-                            R.string.battery_setup_pack_summary,
-                            config.effectiveCapacityMah,
-                            config.nominalPackVolts
-                        )
+                        if (config.hasVoltageAnchors) {
+                            stringResource(
+                                R.string.battery_setup_pack_summary_measured,
+                                config.effectiveCapacityMah,
+                                String.format(
+                                    java.util.Locale.US,
+                                    "%.2f",
+                                    config.nominalPackVolts
+                                )
+                            )
+                        } else {
+                            stringResource(
+                                R.string.battery_setup_pack_summary,
+                                config.effectiveCapacityMah,
+                                String.format(java.util.Locale.US, "%.2f", config.nominalPackVolts)
+                            )
+                        }
                     } else {
                         stringResource(R.string.battery_setup_run_desc)
                     },

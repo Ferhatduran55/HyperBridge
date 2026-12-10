@@ -404,8 +404,8 @@ class BatteryPercentEstimator {
         const val SOURCE_RAW = "raw"
 
         const val DEFAULT_CAPACITY_MAH = 5_000
-        const val MIN_CAPACITY_MAH = 2_000
-        const val MAX_CAPACITY_MAH = 15_000
+        const val MIN_CAPACITY_MAH = BatteryConfiguration.MIN_CAPACITY_MAH
+        const val MAX_CAPACITY_MAH = BatteryConfiguration.MAX_CAPACITY_MAH
 
         /** How much of the next whole percent the estimate may anticipate. */
         const val WINDOW = 0.9

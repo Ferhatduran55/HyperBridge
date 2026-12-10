@@ -25,7 +25,13 @@ data class BatterySession(
     val peakWatts: Int?,
     val capacityMah: Int,
     /** Average pack current over the session in mA (charging-positive); null when unknown. */
-    val averageCurrentMa: Double? = null
+    val averageCurrentMa: Double? = null,
+    /**
+     * Mean pack voltage measured during the session, in volts; 0 when the phone never reported
+     * one. This is what the phone actually saw, so it beats any modelled figure — including on a
+     * device whose curve we have never observed.
+     */
+    val averageVolts: Double = 0.0
 ) {
     val durationMs: Long get() = (endedAtMs - startedAtMs).coerceAtLeast(0L)
     val deltaPercent: Double get() = (abs(endPercent - startPercent) * 10).roundToInt() / 10.0
@@ -34,13 +40,15 @@ data class BatterySession(
      * Energy moved in watt-hours. `capacity (mAh) · Δ% / 100` gives the charge in mAh, so the
      * division by 1000 turns `mAh · V` (mWh) into Wh.
      *
-     * The voltage is the one the pack is actually at halfway through the swing, taken from the
-     * modelled curve, instead of a single nominal figure: a session between 95 % and 100 % runs
-     * near 4.3 V per cell, not 3.85 V, and the old constant under-reported that by ~12 %.
+     * The voltage is the one measured during the session whenever the phone reported one.
+     * Only when it never did does the modelled curve stand in — and that curve is a guess that
+     * differs per device, which is exactly why the measurement is preferred.
      */
     val energyWh: Double
-        get() = capacityMah.toDouble() * deltaPercent / 100.0 *
-            BatteryVoltageModel.DEFAULT.expectedVolts((startPercent + endPercent) / 2.0) / 1000.0
+        get() = energyWhAt(
+            averageVolts.takeIf { it in 2.5..5.5 }
+                ?: BatteryVoltageModel.DEFAULT.expectedVolts((startPercent + endPercent) / 2.0)
+        )
 
     /** Energy in Wh for an explicit pack voltage, when the caller knows it better. */
     fun energyWhAt(volts: Double): Double =
@@ -167,6 +175,8 @@ class LiveSessionTracker(
     private var peakWatts: Int? = null
     private var currentSumMa = 0.0
     private var currentSamples = 0
+    private var voltsSum = 0.0
+    private var voltsSamples = 0
 
     val activeKind: SessionKind? get() = kind
     val startedAt: Long? get() = if (kind == null) null else startedAtMs
@@ -181,7 +191,9 @@ class LiveSessionTracker(
         direction: BatteryDirection,
         chargingSource: ChargingSource? = null,
         watts: Int? = null,
-        currentMa: Double? = null
+        currentMa: Double? = null,
+        /** Pack voltage for this reading, in volts; 0 when the phone did not report one. */
+        volts: Double = 0.0
     ): BatterySession? {
         val nextKind = when (direction) {
             BatteryDirection.CHARGING -> SessionKind.CHARGE
@@ -206,8 +218,14 @@ class LiveSessionTracker(
             peakWatts = if (nextKind == SessionKind.CHARGE) watts else null
             currentSumMa = currentMa ?: 0.0
             currentSamples = if (currentMa != null) 1 else 0
+            voltsSum = if (volts > 0.0) volts else 0.0
+            voltsSamples = if (volts > 0.0) 1 else 0
         } else {
             currentMa?.let { currentSumMa += it; currentSamples++ }
+            if (volts > 0.0) {
+                voltsSum += volts
+                voltsSamples++
+            }
             currentPercent = percent
             peakPercent = max(peakPercent, percent)
             if (nextKind == SessionKind.CHARGE) {
@@ -237,7 +255,8 @@ class LiveSessionTracker(
         source = source,
         peakWatts = peakWatts,
         capacityMah = capacityMah,
-        averageCurrentMa = if (currentSamples > 0) currentSumMa / currentSamples else null
+        averageCurrentMa = if (currentSamples > 0) currentSumMa / currentSamples else null,
+        averageVolts = if (voltsSamples > 0) voltsSum / voltsSamples else 0.0
     )
 
     companion object {

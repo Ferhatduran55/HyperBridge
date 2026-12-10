@@ -15,7 +15,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SourceValueEntity::class,
         BatterySessionEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -127,6 +127,16 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v6 records the pack voltage each battery session was actually measured at, so the
+        // statistics screen reports real energy instead of assuming a voltage.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `battery_sessions` ADD COLUMN `averageVolts` REAL NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             val storageContext = context.createDeviceProtectedStorageContext()
             val dbName = "hyperbridge_db"
@@ -145,7 +155,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     dbName
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(false)
                     .build().also { INSTANCE = it }
             }

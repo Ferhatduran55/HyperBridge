@@ -121,9 +121,9 @@ class ChargingIslandController(
         plan = preferences.getChargingPerformancePlanSync()
         batteryConfig = preferences.getChargingBatteryConfigSync()
         calibrationLearner.configuration = batteryConfig
-        ChargingStateResolver.voltageModel = BatteryVoltageModel.of(batteryConfig)
-        activeController = this
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
+        ChargingStateResolver.voltageModel = modelFor(batteryConfig)
+        activeController = this
         estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
         syncListening()
@@ -145,9 +145,9 @@ class ChargingIslandController(
             preferences.chargingBatteryConfigFlow.collectLatest { config ->
                 batteryConfig = config
                 calibrationLearner.configuration = config
-                // The voltage curve follows the pack the user described, so W -> mA and the
-                // energy maths stop assuming one flat cell voltage.
-                ChargingStateResolver.voltageModel = BatteryVoltageModel.of(config)
+                // The voltage curve follows what this device has been measured to do, falling
+                // back to the generic shape only until the first anchors arrive.
+                ChargingStateResolver.voltageModel = modelFor(config)
                 estimator.learnedProfile = calibrationLearner.snapshot()
                 refresh()
             }
@@ -267,13 +267,55 @@ class ChargingIslandController(
             val snapshot = calibrationLearner.snapshot()
             estimator.learnedProfile = snapshot
             scope.launch { runCatching { preferences.setChargingLearnedProfile(snapshot) } }
+            persistAnchorsIfNeeded()
         }
+    }
+
+    /** The voltage model for this device: measured anchors first, generic shape as fallback. */
+    private fun modelFor(config: BatteryConfiguration): BatteryVoltageModel =
+        BatteryVoltageModel.of(config, mergedAnchors(config))
+
+    /**
+     * Anchors learned this run, or the ones a previous run already stored. Nothing here is
+     * requested from the user: it is read off the voltage the phone reports with every broadcast.
+     */
+    private fun mergedAnchors(config: BatteryConfiguration): VoltageAnchors {
+        val learned = calibrationLearner.voltageAnchors
+        if (learned.hasRestingPair || learned.hasChargingFull) return learned
+        return config.voltageAnchors()
+    }
+
+    /** Persists the anchors once they are worth keeping, without waiting for a full charge. */
+    private fun persistAnchorsIfNeeded() {
+        val anchors = calibrationLearner.voltageAnchors
+        if (!anchors.hasChargingFull && !anchors.hasRestingPair) return
+        val current = batteryConfig
+        if (current.measuredEmptyVolts == anchors.restingEmptyVolts &&
+            current.measuredFullVolts == anchors.restingFullVolts &&
+            current.chargingFullVolts == anchors.chargingFullVolts
+        ) {
+            return
+        }
+        val updated = current.withVoltageAnchors(anchors)
+        batteryConfig = updated
+        ChargingStateResolver.voltageModel = modelFor(updated)
+        scope.launch { runCatching { preferences.setChargingBatteryConfig(updated) } }
     }
 
     /** Drops everything learned, in memory and on disk, and re-arms the estimator with defaults. */
     private fun resetCalibration() {
         calibrationLearner.reset()
         estimator.learnedProfile = LearnedBatteryProfile.EMPTY
+        val cleared = batteryConfig.copy(
+            measuredEmptyVolts = 0.0,
+            measuredFullVolts = 0.0,
+            chargingFullVolts = 0.0,
+            restingSagVolts = 0.0,
+            voltageSamples = 0
+        )
+        batteryConfig = cleared
+        ChargingStateResolver.voltageModel = BatteryVoltageModel.of(cleared)
+        scope.launch { runCatching { preferences.setChargingBatteryConfig(cleared) } }
         calibrationProgress = CalibrationProgress.EMPTY
         profileWriteCounter = 0
         publishLive(lastLiveState)
@@ -443,8 +485,11 @@ class ChargingIslandController(
      */
     private fun trackSession(sample: BatterySample, precise: PreciseBatteryReading? = null) {
         val reading = precise ?: estimator.update(sample) ?: return
-        if (calibrationEnabled && sample.plugged != 0) {
-            observeForCalibration(sample, reading)
+        if (calibrationEnabled) {
+            // Voltage is learned from plugged *and* unplugged readings; the charge curve itself
+            // only makes sense while current is flowing.
+            calibrationLearner.observeVoltage(sample)
+            if (sample.plugged != 0) observeForCalibration(sample, reading)
         }
         val chargingSource = when {
             sample.plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
@@ -459,9 +504,18 @@ class ChargingIslandController(
             direction = reading.direction,
             chargingSource = chargingSource,
             watts = watts,
-            currentMa = reading.currentMa
+            currentMa = reading.currentMa,
+            volts = voltageVolts(sample)
         )
         if (closed != null) scope.launch { persist(closed) }
+    }
+
+    /** The reading's pack voltage in volts, or 0 when the phone did not report one. */
+    private fun voltageVolts(sample: BatterySample): Double {
+        val mv = sample.voltageMillivolts
+        if (mv <= 0) return 0.0
+        val volts = if (mv < 20) mv.toDouble() else mv / 1000.0
+        return volts.takeIf { it in 2.5..5.5 } ?: 0.0
     }
 
     private fun smoothCurrent(sample: Int?): Int? {
@@ -711,7 +765,7 @@ class ChargingIslandController(
             val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
             val powerProfile = powerProfileClass.getConstructor(Context::class.java).newInstance(context)
             val capacity = powerProfileClass.getMethod("getBatteryCapacity").invoke(powerProfile) as? Double
-            capacity?.toInt()?.takeIf { it in 2_000..15_000 } ?: 0
+            capacity?.toInt()?.takeIf { it in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH } ?: 0
         }.getOrDefault(0)
     }
 }

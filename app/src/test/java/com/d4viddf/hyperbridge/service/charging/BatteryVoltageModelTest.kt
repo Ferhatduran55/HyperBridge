@@ -52,26 +52,77 @@ class BatteryVoltageModelTest {
     }
 
     @Test
-    fun `series cells multiply voltage and parallel strings do not`() {
-        val single = BatteryConfiguration(seriesCells = 1, parallelStrings = 1)
-        val doubleSeries = single.copy(seriesCells = 2)
-        val doubleParallel = single.copy(parallelStrings = 2)
+    fun `measured anchors replace the generic cell assumptions`() {
+        // This phone reports 3.42 V empty and 4.31 V full: nothing like a 1S 3.6/4.5 assumption.
+        val anchors = VoltageAnchors(
+            restingEmptyVolts = 3.42,
+            restingFullVolts = 4.31,
+            chargingFullVolts = 4.48,
+            settledFullVolts = 4.31,
+            samples = 20
+        )
+        val model = BatteryVoltageModel.of(BatteryConfiguration(capacityMah = 15_000), anchors)
 
-        assertEquals(4.5, BatteryVoltageModel.of(single).fullVolts, 0.01)
-        assertEquals(9.0, BatteryVoltageModel.of(doubleSeries).fullVolts, 0.01)
-        assertEquals(4.5, BatteryVoltageModel.of(doubleParallel).fullVolts, 0.01)
+        assertTrue(model.isDeviceCalibrated)
+        assertEquals(3.42, model.expectedVolts(0.0), 0.001)
+        assertEquals(4.31, model.expectedVolts(100.0), 0.001)
+        assertEquals((3.42 + 4.31) / 2.0, model.expectedVolts(50.0), 0.01)
+        // A curve that is right for one phone would be wrong for this one: 4.5 V is above its
+        // own full-charge resting voltage.
+        assertTrue(model.expectedVolts(100.0) < 4.5)
     }
 
     @Test
-    fun `the live rate uses the modelled voltage not a fixed constant`() {
-        val atFull = ChargingStateResolver.livePercentPerMinute(
-            watts = 30, capacityMah = 5_000, percent = 100, voltageMillivolts = 0
+    fun `the charging voltage is recorded separately from the resting one`() {
+        var anchors = VoltageAnchors.EMPTY
+        // Full on the charger: 4.48 V.
+        anchors = anchors.observe(4.48, percent = 100, charging = true)
+        anchors = anchors.observe(4.48, percent = 100, charging = true)
+        // Unplugged, it settles lower — exactly the offset the user describes.
+        anchors = anchors.observe(4.31, percent = 100, charging = false)
+
+        assertEquals(4.48, anchors.chargingFullVolts, 0.001)
+        assertEquals(4.31, anchors.restingFullVolts, 0.001)
+        assertEquals(0.17, anchors.restingSagVolts, 0.001)
+
+        // The resting curve uses the measured pair; the sag is reported, not silently folded in.
+        val model = BatteryVoltageModel.of(BatteryConfiguration(), anchors)
+        assertEquals(4.31, model.expectedVolts(100.0), 0.001)
+        // Still on the charger mid-pack, the curve sits one sag higher than at rest.
+        assertEquals(model.expectedVolts(50.0) - 0.17 * 0.5, model.restingVolts(50.0), 0.01)
+    }
+
+    @Test
+    fun `a charging reading never moves the resting anchors`() {
+        val resting = VoltageAnchors(
+            restingEmptyVolts = 3.45,
+            restingFullVolts = 4.30,
+            samples = 4
         )
-        val atEmpty = ChargingStateResolver.livePercentPerMinute(
-            watts = 30, capacityMah = 5_000, percent = 0, voltageMillivolts = 0
+        val onCharger = resting.observe(4.47, percent = 100, charging = true)
+        assertEquals(4.30, onCharger.restingFullVolts, 0.001)
+        assertEquals(4.47, onCharger.chargingFullVolts, 0.001)
+    }
+
+    @Test
+    fun `anchors round trip through their stored form`() {
+        val anchors = VoltageAnchors(3.41, 4.29, 4.51, 4.29, 9)
+        assertEquals(anchors, VoltageAnchors.decode(anchors.encode()))
+        assertEquals(VoltageAnchors.EMPTY, VoltageAnchors.decode(null))
+    }
+
+    @Test
+    fun `without a reading the live rate falls back to the curve, never to a guessed voltage`() {
+        // No voltage was reported and no watts are known: the CC/CV table answers instead of a
+        // fabricated pack voltage that could be wrong for this hardware.
+        val withVolts = ChargingStateResolver.livePercentPerMinute(
+            watts = 30, capacityMah = 5_000, percent = 50, voltageMillivolts = 4_000
         )
-        // Same wattage into a higher voltage is fewer amps, so a full pack fills more slowly.
-        assertTrue("rate should differ: $atFull vs $atEmpty", atFull != atEmpty)
-        assertTrue("full ($atFull) should be slower than empty ($atEmpty)", atFull < atEmpty)
+        val withoutVolts = ChargingStateResolver.livePercentPerMinute(
+            watts = 30, capacityMah = 5_000, percent = 50, voltageMillivolts = 0
+        )
+        assertTrue("measured volts should be used: $withVolts", withVolts > 0.0)
+        assertTrue("table fallback should be used: $withoutVolts", withoutVolts > 0.0)
+        assertTrue(withVolts != withoutVolts)
     }
 }

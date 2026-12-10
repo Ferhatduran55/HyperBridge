@@ -59,6 +59,6 @@ class BatteryCapacityEstimatorTest {
         // The whole point: a 6000 mAh phone enters 6000, not 3000.
         val config = BatteryConfiguration(capacityMah = 6_000, parallelStrings = 2)
         assertEquals(6_000, config.effectiveCapacityMah)
-        assertEquals(3_000, config.capacityPerCellMah)
+        assertEquals(6_000.0, config.milliampsForPercent(100.0), 0.001)
     }
 }

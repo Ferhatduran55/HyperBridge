@@ -46,9 +46,13 @@ import com.d4viddf.hyperbridge.service.charging.UsageProfile
  * First-run battery setup.
  *
  * The wording and the flow follow one rule: the user is only ever asked for numbers they can
- * actually read off their own device (the specs sheet, the label on the pack, the session numbers
- * the app itself measures). Capacity is asked **once**, as the total the phone reports, and the
- * cell layout is a separate, clearly explained choice that does not silently rescale it.
+ * actually read off their own device (the specs sheet, the session numbers the app itself
+ * measures). Capacity is asked **once**, as the total the phone reports.
+ *
+ * There is deliberately no "how are your cells wired?" question. No phone prints its cell count,
+ * users cannot answer it reliably, and a wrong answer silently corrupts every voltage-derived
+ * number — which is exactly the failure the flow exists to avoid. The app measures this device's
+ * own empty/full voltages instead, so the curve describes the hardware without asking about it.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -61,11 +65,9 @@ fun BatteryConfigurationSheet(
     var step by remember { mutableIntStateOf(0) }
     var capacity by remember { mutableIntStateOf(initial.capacityMah) }
     var customCapacity by remember { mutableStateOf("") }
-    var series by remember { mutableIntStateOf(initial.seriesCells) }
-    var parallel by remember { mutableIntStateOf(initial.parallelStrings) }
     var usage by remember { mutableStateOf(initial.usageProfile) }
 
-    val steps = 4
+    val steps = 3
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
@@ -171,70 +173,50 @@ fun BatteryConfigurationSheet(
                     )
                 }
 
-                // ------------------------------------------------------------- cell layout
+                // --------------------------------------------------------- measured voltage
                 1 -> Column {
                     Text(
-                        stringResource(R.string.battery_setup_cells_title),
+                        stringResource(R.string.battery_setup_voltage_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Medium
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        stringResource(R.string.battery_setup_cells_desc),
+                        stringResource(R.string.battery_setup_voltage_desc),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
-
+                    Spacer(Modifier.height(16.dp))
+                    val empty = initial.measuredEmptyVolts
+                    val full = initial.measuredFullVolts
+                    val chargingFull = initial.chargingFullVolts
                     Text(
-                        stringResource(R.string.battery_setup_series_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
+                        text = if (empty > 0.0 || full > 0.0) {
+                            stringResource(R.string.battery_setup_voltage_measured, fmt(empty), fmt(full))
+                        } else {
+                            stringResource(R.string.battery_setup_voltage_none)
+                        },
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
                     )
-                    listOf(1, 2, 3).forEach { count ->
-                        LayoutChoice(
-                            label = stringResource(R.string.battery_setup_series_option, count),
-                            detail = stringResource(
-                                R.string.battery_setup_series_detail,
-                                String.format("%.2f", 3.85 * count)
-                            ),
-                            selected = series == count,
-                            onSelect = { series = count }
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Text(
-                        stringResource(R.string.battery_setup_parallel_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Medium
-                    )
-                    listOf(1, 2).forEach { count ->
-                        LayoutChoice(
-                            label = stringResource(R.string.battery_setup_parallel_option, count),
-                            detail = stringResource(R.string.battery_setup_parallel_detail),
-                            selected = parallel == count,
-                            onSelect = { parallel = count }
-                        )
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.secondaryContainer
-                        ),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
+                    if (chargingFull > 0.0) {
+                        Spacer(Modifier.height(8.dp))
                         Text(
                             text = stringResource(
-                                R.string.battery_setup_pack_summary,
-                                capacity,
-                                String.format("%.2f", 3.85 * series)
+                                R.string.battery_setup_voltage_charging,
+                                fmt(chargingFull),
+                                fmt(initial.restingSagVolts)
                             ),
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(12.dp)
+                            style = MaterialTheme.typography.bodyMedium
                         )
                     }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.battery_setup_voltage_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
 
                 // --------------------------------------------------------- measured capacity
@@ -327,8 +309,6 @@ fun BatteryConfigurationSheet(
                             onSave(
                                 initial.copy(
                                     capacityMah = capacity,
-                                    seriesCells = series,
-                                    parallelStrings = parallel,
                                     // A measured capacity is the honest "when new" reference:
                                     // health starts at 100 % and degrades from real wear.
                                     ratedCapacityMah = measuredCapacityMah
@@ -385,7 +365,13 @@ private fun usageLabel(profile: UsageProfile): Int = when (profile) {
     UsageProfile.HEAVY -> R.string.battery_setup_usage_heavy
 }
 
-/** Capacities real phones ship with, so the common case is one tap. */
+/**
+ * Capacities real phones ship with, so the common case is one tap: 3000 mAh budget models up to
+ * the 15000 mAh big-battery phones, which are far more common than a 3-cell layout question.
+ */
 private val CAPACITY_PRESETS = listOf(
-    3_000, 3_500, 4_000, 4_500, 5_000, 5_500, 6_000, 6_500, 7_000
+    3_000, 4_000, 5_000, 6_000, 7_000, 8_000, 10_000, 12_000, 15_000
 )
+
+/** `3.60`, `4.45` — one decimal pair is all a voltage anchor needs. */
+private fun fmt(volts: Double): String = String.format(java.util.Locale.US, "%.2f", volts)

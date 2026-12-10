@@ -247,6 +247,14 @@ class ChargeProfileLearner(
     private var deviceCapacityMah = 0
 
     /**
+     * This device's own voltage behaviour, observed from the readings it already produces. Pure
+     * bookkeeping: no extra sensor, no extra poll.
+     */
+    @Volatile
+    var voltageAnchors: VoltageAnchors = VoltageAnchors.EMPTY
+        private set
+
+    /**
      * What the user told us on first run. It does not just decorate the UI: the capacity the
      * estimator divides by, and how much evidence a band needs before it is believed, both come
      * from here.
@@ -257,6 +265,11 @@ class ChargeProfileLearner(
             minSamplesForProfile = value.usageProfile.minSamplesForTrust
             if (value.effectiveCapacityMah in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH) {
                 deviceCapacityMah = value.effectiveCapacityMah
+            }
+            // Resume from anchors a previous run already stored, so a restart does not throw the
+            // device's own curve away and fall back to the generic one.
+            if (value.hasVoltageAnchors && !voltageAnchors.hasRestingPair) {
+                voltageAnchors = value.voltageAnchors()
             }
         }
 
@@ -330,6 +343,25 @@ class ChargeProfileLearner(
         band.updatedAtMs = sample.timestampMs
     }
 
+    /**
+     * Folds one reading's voltage into this device's anchors. Called for every reading, plugged or
+     * not: the resting side of the curve can only be learned while the phone is off the charger,
+     * and that is the side the user's complaint is about.
+     */
+    fun observeVoltage(sample: BatterySample) {
+        val mv = sample.voltageMillivolts
+        if (mv <= 0) return
+        val volts = if (mv < 20) mv.toDouble() else mv / 1000.0
+        voltageAnchors = voltageAnchors.observe(
+            volts = volts,
+            percent = sample.rawPercent.coerceIn(0, 100),
+            // A cable connected is not the same as current flowing: a full pack on the charger
+            // sits high without taking charge, which is exactly the offset the user sees
+            // (4.5 V plugged, 4.3-4.4 V unplugged).
+            charging = sample.plugged != 0
+        )
+    }
+
     /** Progress for the UI, for the charger currently in use (or the best one learned so far). */
     fun progress(sample: BatterySample?): CalibrationProgress {
         val band = sample?.let { bands[ChargerBand.of(it).key()] } ?: bands.values.maxByOrNull { it.ccSamples }
@@ -391,6 +423,7 @@ class ChargeProfileLearner(
     fun reset() {
         bands.clear()
         deviceCapacityMah = 0
+        voltageAnchors = VoltageAnchors.EMPTY
     }
 
     private fun MutableBand.toProfile(): LearnedBandProfile {
@@ -424,8 +457,8 @@ class ChargeProfileLearner(
         const val MIN_SAMPLES_FOR_PROFILE = 24
         private const val MIN_SAMPLES_FOR_TAU = 6
         private const val MIN_CURRENT_MA = 25.0
-        private const val MIN_CAPACITY_MAH = 2_000
-        private const val MAX_CAPACITY_MAH = 15_000
+        private const val MIN_CAPACITY_MAH = BatteryConfiguration.MIN_CAPACITY_MAH
+        private const val MAX_CAPACITY_MAH = BatteryConfiguration.MAX_CAPACITY_MAH
         private const val CV_ZONE_MARGIN = 5
         private const val DEFAULT_CV_START = 90
         private const val MIN_CV_START = 70
