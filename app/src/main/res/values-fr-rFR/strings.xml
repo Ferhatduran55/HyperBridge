@@ -1904,7 +1904,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">Déduit des sessions déjà enregistrées. Ne le changez que si l’habitude mesurée ne correspond pas à votre usage réel — un usage plus intensif donne des mesures plus bruitées, c’est pourquoi la calibration attend plus de preuves.</string>
+    <string name="battery_setup_usage_measured_title">Mesuré : usage %1$s</string>
+    <string name="battery_setup_usage_measured_detail">%1$s%% par heure, environ %2$s h de plein à vide.</string>
+    <string name="battery_setup_usage_measured_current">Consommation moyenne : %1$d mA en activité, %2$d mA en veille.</string>
+    <string name="battery_setup_usage_measured_thin">Mesure précoce — la classe se précise après quelques heures de décharge.</string>
+    <string name="battery_setup_usage_no_data">Aucune session de décharge enregistrée, donc impossible à mesurer. Choisissez la plus proche ; le reste s’affine à mesure que l’app observe votre téléphone.</string>
+    <string name="battery_setup_usage_short_light">léger</string>
+    <string name="battery_setup_usage_short_mixed">mixte</string>
+    <string name="battery_setup_usage_short_heavy">intensif</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

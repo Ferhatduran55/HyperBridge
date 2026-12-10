@@ -1904,7 +1904,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Tahmini sağlık: orijinal kapasitenin yaklaşık %%%1$d kadarı</string>
     <string name="battery_setup_usage_title">Telefonu nasıl kullanıyorsunuz?</string>
-    <string name="battery_setup_usage_desc">Ağır kullanım daha gürültülü ölçüm demektir; kalibrasyon güvenmek için daha fazla veri bekler.</string>
+    <string name="battery_setup_usage_desc">Bu uygulamanın zaten kaydettiği oturumlardan çıkarıldı. Yalnızca ölçülen alışkanlık gerçek kullanımınıza uymuyorsa değiştirin — yoğun kullanım daha gürültülü okuma demektir, bu yüzden kalibrasyon veriye güvenmeden önce daha fazla kanıt bekler.</string>
+    <string name="battery_setup_usage_measured_title">Ölçüldü: %1$s kullanım</string>
+    <string name="battery_setup_usage_measured_detail">Saatte %1$s%% tüketim, doludan boşa yaklaşık %2$s saat.</string>
+    <string name="battery_setup_usage_measured_current">Ortalama çekim: aktifken %1$d mA, beklemede %2$d mA.</string>
+    <string name="battery_setup_usage_measured_thin">Erken okuma — birkaç saatlik deşarjdan sonra sınıf netleşir.</string>
+    <string name="battery_setup_usage_no_data">Henüz deşarj kaydı yok, bu yüzden ölçülemiyor. En yakınını seçin; uygulama telefonunuzu gözledikçe gerisini kendisi iyileştirir.</string>
+    <string name="battery_setup_usage_short_light">hafif</string>
+    <string name="battery_setup_usage_short_mixed">karışık</string>
+    <string name="battery_setup_usage_short_heavy">yoğun</string>
     <string name="battery_setup_usage_light">Hafif: mesaj, arama, bekleme</string>
     <string name="battery_setup_usage_mixed">Karışık: günlük kullanım</string>
     <string name="battery_setup_usage_heavy">Ağır: oyun, kamera, hotspot</string>

@@ -1661,7 +1661,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">Выведено из уже записанных сеансов. Меняйте только если измеренная привычка не совпадает с реальным использованием — при интенсивной нагрузке показания шумнее, поэтому калибровка ждёт больше данных.</string>
+    <string name="battery_setup_usage_measured_title">Измерено: %1$s использование</string>
+    <string name="battery_setup_usage_measured_detail">%1$s%% в час, примерно %2$s ч от полного до пустого.</string>
+    <string name="battery_setup_usage_measured_current">Средний ток: %1$d мА активно, %2$d мА в ожидании.</string>
+    <string name="battery_setup_usage_measured_thin">Раннее измерение — класс уточнится после нескольких часов разряда.</string>
+    <string name="battery_setup_usage_no_data">Сеансов разряда ещё нет, поэтому измерить нельзя. Выберите ближайший; остальное уточнится, пока приложение наблюдает за телефоном.</string>
+    <string name="battery_setup_usage_short_light">лёгкое</string>
+    <string name="battery_setup_usage_short_mixed">смешанное</string>
+    <string name="battery_setup_usage_short_heavy">интенсивное</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

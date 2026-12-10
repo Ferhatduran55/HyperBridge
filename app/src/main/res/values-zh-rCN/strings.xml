@@ -1964,7 +1964,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">根据已记录的会话推断。仅当实测习惯与你的真实用法不符时才修改——使用越重，读数越嘈杂，因此校准会等待更多证据。</string>
+    <string name="battery_setup_usage_measured_title">实测：%1$s 使用</string>
+    <string name="battery_setup_usage_measured_detail">每小时 %1$s%%，从满电到空电约 %2$s 小时。</string>
+    <string name="battery_setup_usage_measured_current">平均功耗：活跃时 %1$d mA，待机时 %2$d mA。</string>
+    <string name="battery_setup_usage_measured_thin">早期读数——再经过几小时放电后分类会稳定下来。</string>
+    <string name="battery_setup_usage_no_data">尚未记录放电会话，因此无法测量。请选择最接近的一项；其余部分会随着应用观察你的手机而细化。</string>
+    <string name="battery_setup_usage_short_light">轻度</string>
+    <string name="battery_setup_usage_short_mixed">混合</string>
+    <string name="battery_setup_usage_short_heavy">重度</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

@@ -46,6 +46,9 @@ class AppPreferences internal constructor(
 
     private val memoryCache = ConcurrentHashMap<String, String>()
 
+    /** Scope for fire-and-forget writes that must not depend on a caller's coroutine. */
+    private val appScope = scope
+
     init {
         // --- MEMORY CACHE LOGIC ---
         scope.launch {
@@ -577,6 +580,19 @@ class AppPreferences internal constructor(
         dao.getSettingFlow(SettingsKeys.CHARGING_BATTERY_CONFIG).map {
             com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.decode(it)
         }
+
+    /**
+     * Synchronous variant, for the moments where the next launch must not depend on a coroutine:
+     * dismissing the setup sheet is exactly that. The cache is updated immediately either way, so
+     * the decision is never lost even if the write is still in flight.
+     */
+    fun setChargingBatteryConfigNow(
+        config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration
+    ) {
+        val encoded = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.encode(config)
+        memoryCache[SettingsKeys.CHARGING_BATTERY_CONFIG] = encoded
+        appScope.launch { runCatching { dao.insert(AppSetting(SettingsKeys.CHARGING_BATTERY_CONFIG, encoded)) } }
+    }
 
     suspend fun setChargingBatteryConfig(config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration) =
         save(

@@ -1904,7 +1904,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">A már rögzített munkamenetekből következtetve. Csak akkor módosítsd, ha a mért szokás nem egyezik a valós használatoddal — az intenzívebb használat zajosabb méréseket ad, ezért a kalibráció több bizonyítékra vár.</string>
+    <string name="battery_setup_usage_measured_title">Mérve: %1$s használat</string>
+    <string name="battery_setup_usage_measured_detail">%1$s%% óránként, körülbelül %2$s óra tele-től üresig.</string>
+    <string name="battery_setup_usage_measured_current">Átlagos fogyasztás: %1$d mA aktívan, %2$d mA készenlétben.</string>
+    <string name="battery_setup_usage_measured_thin">Korai mérés — az osztály néhány további kisütési óra után szilárdul meg.</string>
+    <string name="battery_setup_usage_no_data">Még nincs rögzített kisütési munkamenet, ezért nem mérhető. Válaszd a legközelebbit; a többit az alkalmazás a telefonod megfigyelésével finomítja.</string>
+    <string name="battery_setup_usage_short_light">könnyű</string>
+    <string name="battery_setup_usage_short_mixed">vegyes</string>
+    <string name="battery_setup_usage_short_heavy">intenzív</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

@@ -1900,7 +1900,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">이미 기록된 세션에서 추론했습니다. 측정된 습관이 실제 사용과 다를 때만 바꾸세요 — 사용이 많을수록 측정값이 흔들리므로 보정은 더 많은 증거를 기다립니다.</string>
+    <string name="battery_setup_usage_measured_title">측정됨: %1$s 사용</string>
+    <string name="battery_setup_usage_measured_detail">시간당 %1$s%%, 완충에서 방전까지 약 %2$s시간.</string>
+    <string name="battery_setup_usage_measured_current">평균 소비: 사용 중 %1$d mA, 대기 중 %2$d mA.</string>
+    <string name="battery_setup_usage_measured_thin">초기 측정 — 몇 시간 더 방전하면 분류가 확정됩니다.</string>
+    <string name="battery_setup_usage_no_data">아직 방전 세션이 없어 측정할 수 없습니다. 가장 가까운 값을 선택하세요. 나머지는 앱이 기기를 관찰하면서 정교해집니다.</string>
+    <string name="battery_setup_usage_short_light">가벼움</string>
+    <string name="battery_setup_usage_short_mixed">보통</string>
+    <string name="battery_setup_usage_short_heavy">많음</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

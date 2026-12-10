@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.d4viddf.hyperbridge.R
 import com.d4viddf.hyperbridge.service.charging.BatteryConfiguration
+import com.d4viddf.hyperbridge.service.charging.UsageInsight
 import com.d4viddf.hyperbridge.service.charging.UsageProfile
 
 /**
@@ -59,13 +60,19 @@ import com.d4viddf.hyperbridge.service.charging.UsageProfile
 fun BatteryConfigurationSheet(
     initial: BatteryConfiguration,
     measuredCapacityMah: Int? = null,
+    usageInsight: UsageInsight = UsageInsight.EMPTY,
     onDismiss: () -> Unit,
     onSave: (BatteryConfiguration) -> Unit
 ) {
     var step by remember { mutableIntStateOf(0) }
     var capacity by remember { mutableIntStateOf(initial.capacityMah) }
     var customCapacity by remember { mutableStateOf("") }
-    var usage by remember { mutableStateOf(initial.usageProfile) }
+    // Preselect from what the sessions measured, so the common case needs no interaction at all.
+    var usage by remember {
+        mutableStateOf(
+            if (usageInsight.hasData) usageInsight.suggestion else initial.usageProfile
+        )
+    }
 
     val steps = 3
 
@@ -278,7 +285,72 @@ fun BatteryConfigurationSheet(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(16.dp))
+
+                    // Lead with the measurement. The question below is only a correction for the
+                    // case where the recorded sessions do not exist yet or describe an unusual
+                    // week, so it must not be the whole step.
+                    if (insight.hasData) {
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer
+                            ),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Column(Modifier.padding(12.dp)) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.battery_setup_usage_measured_title,
+                                        stringResource(usageShortLabel(insight.suggestion))
+                                    ),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Medium
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(
+                                        R.string.battery_setup_usage_measured_detail,
+                                        insight.drainLabel,
+                                        String.format(
+                                            java.util.Locale.US,
+                                            "%.0f",
+                                            insight.projectedRuntimeHours
+                                        )
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (insight.activeDrawMa > 0 || insight.standbyDrawMa > 0) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(
+                                            R.string.battery_setup_usage_measured_current,
+                                            insight.activeDrawMa,
+                                            insight.standbyDrawMa
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (!insight.confident) {
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        text = stringResource(R.string.battery_setup_usage_measured_thin),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    } else {
+                        Text(
+                            text = stringResource(R.string.battery_setup_usage_no_data),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+
                     UsageProfile.entries.forEach { profile ->
                         LayoutChoice(
                             label = stringResource(usageLabel(profile)),
@@ -363,6 +435,13 @@ private fun usageLabel(profile: UsageProfile): Int = when (profile) {
     UsageProfile.LIGHT -> R.string.battery_setup_usage_light
     UsageProfile.MIXED -> R.string.battery_setup_usage_mixed
     UsageProfile.HEAVY -> R.string.battery_setup_usage_heavy
+}
+
+/** Short human name for the class, used inside the measured summary. */
+private fun usageShortLabel(profile: UsageProfile): Int = when (profile) {
+    UsageProfile.LIGHT -> R.string.battery_setup_usage_short_light
+    UsageProfile.MIXED -> R.string.battery_setup_usage_short_mixed
+    UsageProfile.HEAVY -> R.string.battery_setup_usage_short_heavy
 }
 
 /**

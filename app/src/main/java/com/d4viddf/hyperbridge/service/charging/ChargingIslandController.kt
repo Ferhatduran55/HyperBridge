@@ -374,6 +374,7 @@ class ChargingIslandController(
             lastMeasuredCapacityMah = estimate?.takeIf {
                 BatteryCapacityEstimator.confidence(snapshot.sessions) >= MEASURED_CAPACITY_MIN_CONFIDENCE
             }
+            lastUsageInsight = UsageAnalyzer.analyze(snapshot.sessions, batteryConfig.effectiveCapacityMah)
         }
     }
 
@@ -752,6 +753,14 @@ class ChargingIslandController(
          */
         @Volatile
         var lastMeasuredCapacityMah: Int? = null
+            private set
+
+        /**
+         * What this phone's own discharge history says about how it is used. The setup flow reads
+         * it to describe the user's habit from measurements instead of asking.
+         */
+        @Volatile
+        var lastUsageInsight: UsageInsight = UsageInsight.EMPTY
             private set
 
         /**

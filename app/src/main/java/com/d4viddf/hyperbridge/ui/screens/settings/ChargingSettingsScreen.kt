@@ -126,15 +126,19 @@ fun ChargingSettingsScreen(
     val batteryConfig by preferences.chargingBatteryConfigFlow.collectAsState(
         initial = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.DEFAULT
     )
-    // First run: the setup flow offers itself once so the numbers start out right. Skipping must
-    // be respected until the next launch — an earlier version reopened the sheet on every
-    // recomposition (the calibration tick above recomposes every 2 s), which made it impossible
-    // to get past.
+    // First run: the setup flow offers itself exactly once, ever. Two separate guards, because a
+    // single one has now failed twice in the field:
+    //
+    //  * `dismissedThisSession` is plain composition state. The flow re-emits `batteryConfig` from
+    //    the database every couple of seconds (calibration writes recompose this screen), and a
+    //    re-emitted copy still carries `offered = false` until the write lands. Without this latch
+    //    the sheet reopens on the very next emission, which is what the user sees as "it comes up
+    //    every time".
+    //  * the persisted `offered` flag stops it on later launches.
     var showSetup by remember { mutableStateOf(false) }
-    var setupOffered by remember { mutableStateOf(false) }
-    LaunchedEffect(batteryConfig.configured) {
-        if (!batteryConfig.configured && !batteryConfig.offered && !setupOffered) {
-            setupOffered = true
+    var dismissedThisSession by remember { mutableStateOf(false) }
+    LaunchedEffect(batteryConfig.configured, batteryConfig.offered, dismissedThisSession) {
+        if (!batteryConfig.configured && !batteryConfig.offered && !dismissedThisSession) {
             showSetup = true
         }
     }
@@ -199,16 +203,19 @@ fun ChargingSettingsScreen(
             BatteryConfigurationSheet(
                 initial = batteryConfig,
                 measuredCapacityMah = ChargingIslandController.lastMeasuredCapacityMah,
+                usageInsight = ChargingIslandController.lastUsageInsight,
                 onDismiss = {
                     // Dismissed, not configured: keep the defaults but stop re-offering the flow.
+                    dismissedThisSession = true
                     showSetup = false
-                    scope.launch {
-                        preferences.setChargingBatteryConfig(batteryConfig.copy(offered = true))
-                    }
+                    // Written through the in-memory cache synchronously: the next launch must not
+                    // depend on this coroutine surviving the screen going away.
+                    preferences.setChargingBatteryConfigNow(batteryConfig.copy(offered = true))
                 },
                 onSave = {
-                    scope.launch { preferences.setChargingBatteryConfig(it.copy(offered = true)) }
+                    dismissedThisSession = true
                     showSetup = false
+                    preferences.setChargingBatteryConfigNow(it.copy(offered = true, configured = true))
                 }
             )
         }

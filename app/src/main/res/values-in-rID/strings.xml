@@ -1900,7 +1900,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">Disimpulkan dari sesi yang sudah tercatat. Ubah hanya jika kebiasaan terukur tidak sesuai pemakaian nyata Anda — pemakaian lebih berat membuat pembacaan lebih berisik, jadi kalibrasi menunggu lebih banyak bukti.</string>
+    <string name="battery_setup_usage_measured_title">Terukur: pemakaian %1$s</string>
+    <string name="battery_setup_usage_measured_detail">Menguras %1$s%% per jam, sekitar %2$s jam dari penuh ke kosong.</string>
+    <string name="battery_setup_usage_measured_current">Rata-rata: %1$d mA saat aktif, %2$d mA saat siaga.</string>
+    <string name="battery_setup_usage_measured_thin">Pembacaan awal — kelasnya memantap setelah beberapa jam pengosongan lagi.</string>
+    <string name="battery_setup_usage_no_data">Belum ada sesi pengosongan tercatat, jadi ini tidak bisa diukur. Pilih yang paling mendekati; sisanya diperbaiki saat app mengamati ponsel Anda.</string>
+    <string name="battery_setup_usage_short_light">ringan</string>
+    <string name="battery_setup_usage_short_mixed">campuran</string>
+    <string name="battery_setup_usage_short_heavy">berat</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

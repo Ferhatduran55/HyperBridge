@@ -727,7 +727,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">မှတ်တမ်းတင်ပြီးသော session များမှ ကောက်ချက်ချထားသည်။ တိုင်းတာထားသော အလေ့အထနှင့် သင့်အသုံးပြုမှု မကိုက်ညီမှသာ ပြောင်းပါ — ပိုပြင်းထန်စွာ သုံးလေ တိုင်းတာမှု ပိုဆူညံလေဖြစ်သောကြောင့် ချိန်ညှိမှုက သက်သေ ပိုစောင့်သည်။</string>
+    <string name="battery_setup_usage_measured_title">တိုင်းတာပြီး — %1$s အသုံးပြုမှု</string>
+    <string name="battery_setup_usage_measured_detail">တစ်နာရီ %1$s%% ကုန်သည်၊ အပြည့်မှ ကုန်အထိ ခန့်မှန်း %2$s နာရီ။</string>
+    <string name="battery_setup_usage_measured_current">ပျမ်းမျှစွဲသုံးမှု — အသုံးပြုနေစဉ် %1$d mA၊ အနားယူစဉ် %2$d mA။</string>
+    <string name="battery_setup_usage_measured_thin">အစောပိုင်း တိုင်းတာမှု — နာရီအနည်းငယ် ထပ်ကုန်ပြီးနောက် အမျိုးအစား ခိုင်မာလာမည်။</string>
+    <string name="battery_setup_usage_no_data">အားကုန် session များ မမှတ်တမ်းတင်ရသေးသဖြင့် တိုင်းတာ၍ မရပါ။ အနီးစပ်ဆုံးကို ရွေးပါ။ ကျန်သည်များကို အက်ပ်က သင့်ဖုန်းကို လေ့လာသည်နှင့်အမျှ ပိုတိကျလာမည်။</string>
+    <string name="battery_setup_usage_short_light">ပေါ့ပါး</string>
+    <string name="battery_setup_usage_short_mixed">ရောနှော</string>
+    <string name="battery_setup_usage_short_heavy">ပြင်းထန်</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

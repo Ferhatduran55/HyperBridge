@@ -1661,7 +1661,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">Odvozeno z již zaznamenaných relací. Změňte jen tehdy, když naměřený zvyk neodpovídá skutečnému používání — intenzivnější použití dává zašuměnější odečty, proto kalibrace čeká na více důkazů.</string>
+    <string name="battery_setup_usage_measured_title">Naměřeno: %1$s použití</string>
+    <string name="battery_setup_usage_measured_detail">%1$s%% za hodinu, zhruba %2$s h od plného do prázdného.</string>
+    <string name="battery_setup_usage_measured_current">Průměrný odběr: %1$d mA aktivně, %2$d mA v pohotovosti.</string>
+    <string name="battery_setup_usage_measured_thin">Raný odečet — třída se ustálí po několika dalších hodinách vybíjení.</string>
+    <string name="battery_setup_usage_no_data">Zatím nejsou zaznamenané žádné vybíjecí relace, takže to nelze změřit. Vyberte nejbližší; zbytek se zpřesní, jak aplikace bude telefon sledovat.</string>
+    <string name="battery_setup_usage_short_light">lehký</string>
+    <string name="battery_setup_usage_short_mixed">smíšený</string>
+    <string name="battery_setup_usage_short_heavy">intenzivní</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>

@@ -590,7 +590,15 @@
     <string name="battery_setup_capacity_value">%1$d mAh</string>
     <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
-    <string name="battery_setup_usage_desc">Heavier use means noisier measurements, so calibration waits for more evidence before it trusts them.</string>
+    <string name="battery_setup_usage_desc">Inferred from the sessions this app has already recorded. Change it only if the measured habit does not match how you really use the phone — heavier use means noisier readings, so calibration waits for more evidence before trusting them.</string>
+    <string name="battery_setup_usage_measured_title">Measured: %1$s use</string>
+    <string name="battery_setup_usage_measured_detail">Draining %1$s%% per hour, about %2$s h from full to empty.</string>
+    <string name="battery_setup_usage_measured_current">Average draw: %1$d mA while active, %2$d mA in standby.</string>
+    <string name="battery_setup_usage_measured_thin">Early read — the class firms up after a few more hours of discharge.</string>
+    <string name="battery_setup_usage_no_data">No discharge sessions recorded yet, so this cannot be measured. Pick the closest match; the app will refine the rest as it observes your phone.</string>
+    <string name="battery_setup_usage_short_light">light</string>
+    <string name="battery_setup_usage_short_mixed">mixed</string>
+    <string name="battery_setup_usage_short_heavy">heavy</string>
     <string name="battery_setup_usage_light">Light — messages, calls, standby</string>
     <string name="battery_setup_usage_mixed">Mixed — everyday use</string>
     <string name="battery_setup_usage_heavy">Heavy — games, camera, hotspot</string>
