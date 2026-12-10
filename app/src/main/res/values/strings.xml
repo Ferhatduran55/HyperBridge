@@ -865,7 +865,7 @@
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
     <string name="charging_island_decimal_percent">One-decimal percentage</string>
-    <string name="charging_island_decimal_percent_desc">Show the estimated battery level as 72,4% instead of 72%. The value is fused from the battery gauge counter and the charger\'s CC/CV curve, so it moves smoothly between the whole numbers Android reports.</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Show the estimated battery level as 72,4% instead of 72%. The value is fused from the battery gauge counter and the charger\'s CC/CV curve, so it moves smoothly between the whole numbers Android reports.</string>
     <string name="charging_island_stats">Battery statistics</string>
     <string name="charging_island_stats_desc">Record charge and discharge sessions to show how much energy the phone takes in and consumes.</string>
     <string name="charging_calibration">Battery calibration</string>
@@ -877,7 +877,7 @@
     <string name="charging_calibration_rates">Measured %1$d mA charge current</string>
     <string name="charging_calibration_discharge">Measured %1$d mA consumption</string>
     <string name="charging_calibration_ready">Calibrated — estimates now use your measured curve</string>
-    <string name="charging_calibration_idle">Charge from below 30% to above 90% once to finish calibrating. Keep the island or statistics enabled while charging.</string>
+    <string name="charging_calibration_idle" formatted="false">Charge from below 30% to above 90% once to finish calibrating. Keep the island or statistics enabled while charging.</string>
     <string name="charging_calibration_reset">Reset calibration</string>
     <string name="charging_calibration_reset_desc">Forget the learned curve and start over. Worth doing after replacing the battery.</string>
     <string name="charging_calibration_reset_done">Calibration data cleared</string>

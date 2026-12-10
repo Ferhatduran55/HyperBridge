@@ -180,6 +180,22 @@ fun ChargingSettingsScreen(
         onShowOnLockscreenChange = { scope.launch { preferences.setChargingIslandLockscreen(it) } },
         onBack = onBack
     )
+
+    if (showSetup) {
+        ModalBottomSheet(
+            onDismissRequest = { showSetup = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ) {
+            BatteryConfigurationSheet(
+                initial = batteryConfig,
+                onDismiss = { showSetup = false },
+                onSave = {
+                    scope.launch { preferences.setChargingBatteryConfig(it) }
+                    showSetup = false
+                }
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -559,22 +575,6 @@ fun ChargingSettingsContent(
             )
 
             Spacer(modifier = Modifier.height(32.dp))
-        }
-    }
-
-    if (showSetup) {
-        ModalBottomSheet(
-            onDismissRequest = { showSetup = false },
-            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-        ) {
-            BatteryConfigurationSheet(
-                initial = batteryConfig,
-                onDismiss = { showSetup = false },
-                onSave = {
-                    scope.launch { preferences.setChargingBatteryConfig(it) }
-                    showSetup = false
-                }
-            )
         }
     }
 
