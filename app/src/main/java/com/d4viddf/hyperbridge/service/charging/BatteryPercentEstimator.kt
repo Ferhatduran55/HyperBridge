@@ -159,7 +159,7 @@ class BatteryPercentEstimator {
         // keeps the tenths continuous while the pack is filling at 2-4% per minute.
         if (raw != anchorRaw) {
             anchorRaw = raw
-            val plausible = candidate.percent in raw.toDouble()..(raw + WINDOW).toDouble()
+            val plausible = candidate.percent in raw.toDouble()..(raw + WINDOW)
             estimate = when {
                 plausible -> candidate.percent
                 // Keep the observed fraction and move it with the jump, so fast charging stays smooth.
