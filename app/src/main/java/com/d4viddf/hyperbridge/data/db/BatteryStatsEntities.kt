@@ -34,7 +34,9 @@ data class BatterySessionEntity(
     val peakWatts: Int? = null,
     @ColumnInfo(name = "capacityMah") val capacityMah: Int,
     /** Estimated energy moved in Wh, precomputed at insert time. */
-    val energyWh: Double
+    val energyWh: Double,
+    /** Average pack current in mA over the session (charging-positive); null when unknown. */
+    val averageCurrentMa: Double? = null
 )
 
 @Dao

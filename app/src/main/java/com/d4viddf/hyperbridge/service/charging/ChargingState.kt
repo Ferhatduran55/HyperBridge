@@ -68,7 +68,9 @@ object ChargingStateResolver {
         maxChargingVoltageMicrovolts: Int = 0,
         chargeCounterMicroampHours: Int = 0,
         designCapacityMah: Int = 0,
-        speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME
+        speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
+        /** Fused one-decimal reading from [BatteryPercentEstimator], when one is available. */
+        precise: PreciseBatteryReading? = null
     ): ChargingState? {
         if (plugged == 0) return null
         val percent = if (scale > 0) (level * 100f / scale).roundToInt().coerceIn(0, 100) else level.coerceIn(0, 100)
@@ -112,6 +114,11 @@ object ChargingStateResolver {
                 designCapacityMah = designCapacityMah
             )
         } else -1L
+        val trusted = precise?.takeIf { it.confidence >= MIN_DISPLAYED_CONFIDENCE }
+        // Never let a fused value disagree with the system reading by more than one point.
+        val precisePercent = trusted?.percent
+            ?.coerceIn(percent.toDouble(), (percent + 1).coerceAtMost(100).toDouble())
+            ?: percent.toDouble()
         return ChargingState(
             percent = percent,
             isFull = isFull,
@@ -120,8 +127,47 @@ object ChargingStateResolver {
             watts = resolvedWatts,
             minutesToFull = remainingMillis
                 .takeIf { charging && it > 0 }
-                ?.let { ((it + 59_999) / 60_000).toInt().coerceAtLeast(1) }
+                ?.let { ((it + 59_999) / 60_000).toInt().coerceAtLeast(1) },
+            precisePercent = precisePercent,
+            percentSource = trusted?.source.orEmpty(),
+            percentConfidence = trusted?.confidence ?: 0.0,
+            percentPerMinute = if (charging) {
+                // Keep the rate consistent with the watts and ETA shown next to it.
+                livePercentPerMinute(
+                    watts = resolvedWatts,
+                    capacityMah = designCapacityMah,
+                    percent = percent,
+                    voltageMillivolts = voltageMillivolts,
+                    source = source,
+                    powerMaxWatts = powerMaxWatts,
+                    quickChargeType = quickChargeType
+                )
+            } else 0.0
         )
+    }
+
+    /**
+     * Percent per minute implied by the live charge power. Energy lands in the pack at
+     * `watts / cellVolts` mA, so `%/min = mA / capacity · 100 / 60`. Without a watt figure the
+     * Xiaomi CC/CV curve provides the same number.
+     */
+    fun livePercentPerMinute(
+        watts: Int?,
+        capacityMah: Int,
+        percent: Int,
+        voltageMillivolts: Int,
+        source: ChargingSource = ChargingSource.WIRED,
+        powerMaxWatts: Int = 0,
+        quickChargeType: Int = 0
+    ): Double {
+        val capacity = capacityMah.takeIf { it in 2_000..15_000 } ?: 5_000
+        val cellVolts = (normalizedVolts(voltageMillivolts) ?: 3.85).takeIf { it in 3.0..4.65 } ?: 3.85
+        if (watts != null && watts > 0) {
+            val milliamps = watts * 1000.0 / cellVolts
+            return milliamps / capacity * 100.0 / 60.0
+        }
+        return XiaomiChargeRates.forCharger(source, powerMaxWatts, quickChargeType)
+            .percentPerMinute(capacity, percent.toDouble())
     }
 
     /**

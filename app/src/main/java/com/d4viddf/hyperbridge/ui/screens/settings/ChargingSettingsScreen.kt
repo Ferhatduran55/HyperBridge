@@ -32,6 +32,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -43,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +71,10 @@ import com.d4viddf.hyperbridge.data.AppPreferences
 import com.d4viddf.hyperbridge.models.ChargingLeftDesign
 import com.d4viddf.hyperbridge.models.ChargingRightDesign
 import com.d4viddf.hyperbridge.models.ChargingSpeedMode
+import com.d4viddf.hyperbridge.service.charging.CalibrationProgress
+import com.d4viddf.hyperbridge.service.charging.ChargingIslandController
 import com.d4viddf.hyperbridge.ui.theme.HyperBridgeTheme
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -102,6 +107,19 @@ fun ChargingSettingsScreen(
     val statsEnabled by preferences.chargingStatsEnabledFlow.collectAsState(
         initial = true
     )
+    val calibrationEnabled by preferences.chargingCalibrationEnabledFlow.collectAsState(
+        initial = true
+    )
+    var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
+    var calibrationReset by remember { mutableStateOf(false) }
+
+    // The listener publishes calibration progress as it learns; poll it while this screen is up.
+    LaunchedEffect(calibrationReset) {
+        while (true) {
+            calibration = ChargingIslandController.lastCalibrationProgress
+            delay(2_000)
+        }
+    }
 
     ChargingSettingsContent(
         leftDesign = leftDesign,
@@ -111,6 +129,17 @@ fun ChargingSettingsScreen(
         showOnLockscreen = showOnLockscreen,
         decimalPercent = decimalPercent,
         statsEnabled = statsEnabled,
+        calibrationEnabled = calibrationEnabled,
+        calibration = calibration,
+        onCalibrationEnabledChange = { scope.launch { preferences.setChargingCalibrationEnabled(it) } },
+        onResetCalibration = {
+            scope.launch {
+                preferences.setChargingLearnedProfile(
+                    com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.EMPTY
+                )
+                calibrationReset = !calibrationReset
+            }
+        },
         onDecimalPercentChange = { scope.launch { preferences.setChargingDecimalPercent(it) } },
         onStatsEnabledChange = { scope.launch { preferences.setChargingStatsEnabled(it) } },
         onOpenStatistics = onOpenStatistics,
@@ -133,6 +162,10 @@ fun ChargingSettingsContent(
     showOnLockscreen: Boolean,
     decimalPercent: Boolean = true,
     statsEnabled: Boolean = true,
+    calibrationEnabled: Boolean = true,
+    calibration: CalibrationProgress = CalibrationProgress.EMPTY,
+    onCalibrationEnabledChange: (Boolean) -> Unit = {},
+    onResetCalibration: () -> Unit = {},
     onDecimalPercentChange: (Boolean) -> Unit = {},
     onStatsEnabledChange: (Boolean) -> Unit = {},
     onOpenStatistics: () -> Unit = {},
@@ -469,6 +502,15 @@ fun ChargingSettingsContent(
                 }
             }
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            CalibrationCard(
+                enabled = calibrationEnabled,
+                progress = calibration,
+                onEnabledChange = onCalibrationEnabledChange,
+                onReset = onResetCalibration
+            )
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
@@ -533,6 +575,153 @@ fun ChargingSettingsContent(
             },
             onDismiss = { showSpeedModeSheet = false }
         )
+    }
+}
+
+/**
+ * Self-calibration card: shows how much of the charge curve has been learned, what that means in
+ * measurable terms (real current, real drain) and lets the user start over after a battery swap.
+ */
+@Composable
+private fun CalibrationCard(
+    enabled: Boolean,
+    progress: CalibrationProgress,
+    onEnabledChange: (Boolean) -> Unit,
+    onReset: () -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column {
+            Row(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.BatteryChargingFull,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(20.dp))
+                Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Text(
+                        stringResource(R.string.charging_calibration),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.charging_calibration_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(checked = enabled, onCheckedChange = onEnabledChange)
+            }
+
+            if (enabled) {
+                Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            stringResource(R.string.charging_calibration_progress, progress.coveragePercent),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            stringResource(R.string.charging_calibration_confidence, progress.confidencePercent),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    LinearProgressIndicator(
+                        progress = { progress.coverage.toFloat() },
+                        modifier = Modifier.fillMaxWidth().height(8.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    if (progress.samples > 0) {
+                        Text(
+                            stringResource(
+                                R.string.charging_calibration_charged_range,
+                                progress.percentLow,
+                                progress.percentHigh
+                            ),
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        if (progress.chargerLabel.isNotBlank()) {
+                            Text(
+                                stringResource(R.string.charging_calibration_charger, progress.chargerLabel),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (progress.ccRateMa > 0) {
+                            Text(
+                                stringResource(R.string.charging_calibration_rates, progress.ccRateMa),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (progress.dischargeMa != 0) {
+                            Text(
+                                stringResource(
+                                    R.string.charging_calibration_discharge,
+                                    kotlin.math.abs(progress.dischargeMa)
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = stringResource(
+                            if (progress.isCalibrated) R.string.charging_calibration_ready
+                            else R.string.charging_calibration_idle
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (progress.isCalibrated) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 20.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onReset() }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.charging_calibration_reset),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Medium
+                    )
+                    Text(
+                        text = stringResource(R.string.charging_calibration_reset_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -799,6 +988,8 @@ fun ChargingSettingsPreview() {
             showOnLockscreen = true,
             decimalPercent = true,
             statsEnabled = true,
+            calibrationEnabled = true,
+            calibration = CalibrationProgress.EMPTY,
             onLeftDesignChange = {},
             onRightDesignChange = {},
             onShowExpandedProgressBarChange = {},

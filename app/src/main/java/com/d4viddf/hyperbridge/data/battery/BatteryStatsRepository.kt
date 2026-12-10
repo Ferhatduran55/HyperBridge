@@ -86,7 +86,8 @@ class BatteryStatsRepository(
         peakPercent = peakPercent,
         source = source?.let { runCatching { ChargingSource.valueOf(it) }.getOrNull() },
         peakWatts = peakWatts,
-        capacityMah = capacityMah
+        capacityMah = capacityMah,
+        averageCurrentMa = averageCurrentMa
     )
 
     private fun BatterySession.toEntity() = BatterySessionEntity(
@@ -99,6 +100,7 @@ class BatteryStatsRepository(
         source = source?.name,
         peakWatts = peakWatts,
         capacityMah = capacityMah,
-        energyWh = energyWh
+        energyWh = energyWh,
+        averageCurrentMa = averageCurrentMa
     )
 }

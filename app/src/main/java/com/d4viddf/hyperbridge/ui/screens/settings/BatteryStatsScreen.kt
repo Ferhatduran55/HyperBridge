@@ -64,6 +64,7 @@ import com.d4viddf.hyperbridge.data.db.AppDatabase
 import com.d4viddf.hyperbridge.service.charging.BatteryFormat
 import com.d4viddf.hyperbridge.service.charging.BatterySession
 import com.d4viddf.hyperbridge.service.charging.ChargingIslandController
+import com.d4viddf.hyperbridge.service.charging.CalibrationProgress
 import com.d4viddf.hyperbridge.service.charging.ChargingSource
 import com.d4viddf.hyperbridge.service.charging.SessionKind
 import kotlinx.coroutines.delay
@@ -93,12 +94,14 @@ fun BatteryStatsScreen(onBack: () -> Unit) {
     var loading by remember { mutableStateOf(true) }
     var cleared by remember { mutableStateOf(false) }
     var liveState by remember { mutableStateOf(ChargingIslandController.lastLiveState) }
+    var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
 
     // The listener publishes on its own cadence; a light tick keeps the live card honest while
     // the screen is visible without waking anything in the background.
     LaunchedEffect(Unit) {
         while (true) {
             liveState = ChargingIslandController.lastLiveState
+            calibration = ChargingIslandController.lastCalibrationProgress
             delay(5_000)
         }
     }
@@ -144,6 +147,7 @@ fun BatteryStatsScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             LiveReadingCard(liveState)
+            CalibrationStatusCard(calibration)
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 BatteryStatsRange.entries.forEachIndexed { index, entry ->
@@ -273,6 +277,50 @@ private fun LiveReadingCard(state: com.d4viddf.hyperbridge.service.charging.Char
                     )
                 }
             }
+        }
+    }
+}
+
+/** How well this phone is calibrated; the accuracy of every number on this screen depends on it. */
+@Composable
+private fun CalibrationStatusCard(progress: CalibrationProgress) {
+    if (progress.samples == 0 && progress.coverage == 0.0) return
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.charging_calibration),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    stringResource(R.string.charging_calibration_progress, progress.coveragePercent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            LinearProgressIndicator(
+                progress = { progress.coverage.toFloat() },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceContainerHighest
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (progress.isCalibrated) {
+                    stringResource(R.string.charging_calibration_ready)
+                } else {
+                    stringResource(R.string.charging_calibration_idle)
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

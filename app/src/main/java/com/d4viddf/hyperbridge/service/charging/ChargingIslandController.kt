@@ -74,11 +74,17 @@ class ChargingIslandController(
     private val statsRepository: BatteryStatsRepository by lazy {
         BatteryStatsRepository(AppDatabase.getDatabase(context).batteryStatsDao())
     }
+    /** Learns this device's real charge curve from the readings the island already collects. */
+    private val calibrationLearner = ChargeProfileLearner()
+    private var profileWriteCounter = 0
+
     private val sessionTracker: LiveSessionTracker by lazy {
         LiveSessionTracker(designCapacityMah.takeIf { it > 0 } ?: BatteryPercentEstimator.DEFAULT_CAPACITY_MAH)
     }
 
     @Volatile private var statsEnabled = true
+    @Volatile private var calibrationEnabled = true
+    @Volatile private var calibrationProgress: CalibrationProgress = CalibrationProgress.EMPTY
     private var shownState: ChargingState? = null
     private var notificationPosted = false
     private var lockscreenShownState: ChargingState? = null
@@ -105,6 +111,9 @@ class ChargingIslandController(
         // (the flows only re-emit once Room has been queried, which can take a while).
         islandEnabled = preferences.getChargingIslandEnabledSync()
         statsEnabled = preferences.getChargingStatsEnabledSync()
+        calibrationEnabled = preferences.getChargingCalibrationEnabledSync()
+        calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
+        estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
         syncListening()
         scope.launch {
@@ -114,6 +123,13 @@ class ChargingIslandController(
             }
         }
         scope.launch { runCatching { statsRepository.prune() } }
+        scope.launch {
+            preferences.chargingCalibrationEnabledFlow.collectLatest { on ->
+                calibrationEnabled = on
+                // What was already learned stays valid; the switch only stops new samples.
+                estimator.learnedProfile = if (on) calibrationLearner.snapshot() else LearnedBatteryProfile.EMPTY
+            }
+        }
         scope.launch {
             preferences.chargingIslandLockscreenFlow.collectLatest { show ->
                 lockscreenEnabled = show
@@ -173,6 +189,10 @@ class ChargingIslandController(
         shownState = null
         estimator.reset()
         publishLive(null)
+        // Flush everything learned so a restart continues the calibration instead of restarting.
+        scope.launch {
+            runCatching { preferences.setChargingLearnedProfile(calibrationLearner.snapshot()) }
+        }
         // Close the open session so the time spent charging is not lost on a service restart.
         sessionTracker.finish(System.currentTimeMillis())?.let { session ->
             scope.launch { persist(session) }
@@ -181,8 +201,25 @@ class ChargingIslandController(
         cancelLockscreenIsland()
     }
 
+    /**
+     * One calibration step per reading. The profile is re-applied to the estimator as soon as it
+     * changes (so the very next estimate uses the measured rates) and persisted every
+     * [PROFILE_WRITE_INTERVAL] samples to keep the settings table cool.
+     */
+    private fun observeForCalibration(sample: BatterySample, reading: PreciseBatteryReading) {
+        calibrationLearner.onSample(sample, reading.currentMa)
+        calibrationProgress = calibrationLearner.progress(sample)
+        profileWriteCounter++
+        if (profileWriteCounter % PROFILE_WRITE_INTERVAL == 0) {
+            val snapshot = calibrationLearner.snapshot()
+            estimator.learnedProfile = snapshot
+            scope.launch { runCatching { preferences.setChargingLearnedProfile(snapshot) } }
+        }
+    }
+
     private fun publishLive(state: ChargingState?) {
         lastLiveState = state
+        lastCalibrationProgress = calibrationProgress
     }
 
     private suspend fun persist(session: BatterySession) {
@@ -316,6 +353,9 @@ class ChargingIslandController(
      */
     private fun trackSession(sample: BatterySample, precise: PreciseBatteryReading? = null) {
         val reading = precise ?: estimator.update(sample) ?: return
+        if (calibrationEnabled && sample.plugged != 0) {
+            observeForCalibration(sample, reading)
+        }
         val chargingSource = when {
             sample.plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
             sample.plugged and BatteryManager.BATTERY_PLUGGED_DOCK != 0 -> ChargingSource.DOCK
@@ -328,7 +368,8 @@ class ChargingIslandController(
             percent = reading.percent,
             direction = reading.direction,
             chargingSource = chargingSource,
-            watts = watts
+            watts = watts,
+            currentMa = reading.currentMa
         )
         if (closed != null) scope.launch { persist(closed) }
     }
@@ -499,11 +540,19 @@ class ChargingIslandController(
         var lastLiveState: ChargingState? = null
             private set
 
+        /** How far the self-calibration has got, for the settings card. */
+        @Volatile
+        var lastCalibrationProgress: CalibrationProgress = CalibrationProgress.EMPTY
+            private set
+
         /** Reserved controller-owned ID; periodic orphan cleanup must leave this notification alone. */
         val NOTIFICATION_ID = ChargingTranslator.BUSINESS.hashCode()
         val LOCKSCREEN_NOTIFICATION_ID = (ChargingTranslator.BUSINESS + "_lockscreen").hashCode()
         private const val POLL_INTERVAL_MS = 5_000L
         private const val MAX_CURRENT_SAMPLES = 4
+
+        /** Persist the learned curve roughly once a minute at the 5 s poll rate. */
+        private const val PROFILE_WRITE_INTERVAL = 12
 
         private const val ACTION_QUICK_CHARGE_TYPE = "miui.intent.action.ACTION_QUICK_CHARGE_TYPE"
         private const val EXTRA_POWER_MAX = "miui.intent.extra.POWER_MAX"

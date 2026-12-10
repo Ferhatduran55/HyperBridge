@@ -512,6 +512,19 @@ class AppPreferences internal constructor(
     val chargingStatsEnabledFlow: Flow<Boolean> =
         dao.getSettingFlow(SettingsKeys.CHARGING_STATS_ENABLED).map { it.toBoolean(true) }
 
+    /**
+     * Self-calibration on/off. On by default: it only observes readings the island already has,
+     * and a learned curve strictly improves the estimate on this device.
+     */
+    val chargingCalibrationEnabledFlow: Flow<Boolean> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_CALIBRATION_ENABLED).map { it.toBoolean(true) }
+
+    /** Device-specific charge curve learned by [com.d4viddf.hyperbridge.service.charging.ChargeProfileLearner]. */
+    val chargingLearnedProfileFlow: Flow<com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_LEARNED_PROFILE).map {
+            com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.decode(it)
+        }
+
     val chargingDesignFlow: Flow<com.d4viddf.hyperbridge.models.ChargingDesignConfig> =
         combine(
             chargingLeftDesignFlow,
@@ -546,6 +559,12 @@ class AppPreferences internal constructor(
 
     suspend fun setChargingStatsEnabled(enabled: Boolean) =
         save(SettingsKeys.CHARGING_STATS_ENABLED, enabled.toString())
+
+    suspend fun setChargingCalibrationEnabled(enabled: Boolean) =
+        save(SettingsKeys.CHARGING_CALIBRATION_ENABLED, enabled.toString())
+
+    suspend fun setChargingLearnedProfile(profile: com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile) =
+        save(SettingsKeys.CHARGING_LEARNED_PROFILE, profile.encode())
 
     // --- SYSTEM ISLAND: VPN ---
     val vpnDetectionModeFlow: Flow<com.d4viddf.hyperbridge.service.vpn.VpnDetectionMode> =
@@ -1187,6 +1206,14 @@ class AppPreferences internal constructor(
 
     fun getChargingStatsEnabledSync(): Boolean =
         memoryCache[SettingsKeys.CHARGING_STATS_ENABLED].toBoolean(true)
+
+    fun getChargingCalibrationEnabledSync(): Boolean =
+        memoryCache[SettingsKeys.CHARGING_CALIBRATION_ENABLED].toBoolean(true)
+
+    fun getChargingLearnedProfileSync(): com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile =
+        com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.decode(
+            memoryCache[SettingsKeys.CHARGING_LEARNED_PROFILE]
+        )
 
     fun getChargingDesignSync(): com.d4viddf.hyperbridge.models.ChargingDesignConfig =
         com.d4viddf.hyperbridge.models.ChargingDesignConfig(

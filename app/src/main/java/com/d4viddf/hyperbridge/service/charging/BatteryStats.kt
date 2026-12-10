@@ -23,7 +23,9 @@ data class BatterySession(
     val peakPercent: Double,
     val source: ChargingSource?,
     val peakWatts: Int?,
-    val capacityMah: Int
+    val capacityMah: Int,
+    /** Average pack current over the session in mA (charging-positive); null when unknown. */
+    val averageCurrentMa: Double? = null
 ) {
     val durationMs: Long get() = (endedAtMs - startedAtMs).coerceAtLeast(0L)
     val deltaPercent: Double get() = (abs(endPercent - startPercent) * 10).roundToInt() / 10.0
@@ -154,6 +156,8 @@ class LiveSessionTracker(
     private var peakPercent = 0.0
     private var source: ChargingSource? = null
     private var peakWatts: Int? = null
+    private var currentSumMa = 0.0
+    private var currentSamples = 0
 
     val activeKind: SessionKind? get() = kind
     val startedAt: Long? get() = if (kind == null) null else startedAtMs
@@ -167,7 +171,8 @@ class LiveSessionTracker(
         percent: Double,
         direction: BatteryDirection,
         chargingSource: ChargingSource? = null,
-        watts: Int? = null
+        watts: Int? = null,
+        currentMa: Double? = null
     ): BatterySession? {
         val nextKind = when (direction) {
             BatteryDirection.CHARGING -> SessionKind.CHARGE
@@ -190,7 +195,10 @@ class LiveSessionTracker(
             peakPercent = percent
             this.source = if (nextKind == SessionKind.CHARGE) chargingSource else null
             peakWatts = if (nextKind == SessionKind.CHARGE) watts else null
+            currentSumMa = currentMa ?: 0.0
+            currentSamples = if (currentMa != null) 1 else 0
         } else {
+            currentMa?.let { currentSumMa += it; currentSamples++ }
             currentPercent = percent
             peakPercent = max(peakPercent, percent)
             if (nextKind == SessionKind.CHARGE) {
@@ -219,7 +227,8 @@ class LiveSessionTracker(
         peakPercent = peakPercent,
         source = source,
         peakWatts = peakWatts,
-        capacityMah = capacityMah
+        capacityMah = capacityMah,
+        averageCurrentMa = if (currentSamples > 0) currentSumMa / currentSamples else null
     )
 
     companion object {

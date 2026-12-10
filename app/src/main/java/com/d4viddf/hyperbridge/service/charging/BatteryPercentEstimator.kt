@@ -1,8 +1,9 @@
 package com.d4viddf.hyperbridge.service.charging
 
-import kotlin.math.abs
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.roundToInt
 
 /**
  * One reading of the battery, already normalised into the units the estimator works in.
@@ -50,15 +51,19 @@ data class PreciseBatteryReading(
         String.format(locale, "%.1f", percent.coerceIn(0.0, 100.0))
 
     /** Whole number for anything that only takes integers (progress bars, circular rings). */
-    val progressInt: Int get() = kotlin.math.roundToInt(percent.coerceIn(0.0, 100.0)).coerceIn(0, 100)
+    val progressInt: Int get() = percent.coerceIn(0.0, 100.0).roundToInt().coerceIn(0, 100)
 
     /** Power the pack is taking in right now, in watts, from the current and pack voltage. */
     fun currentMaWatts(voltageMillivolts: Int): Int? {
         val ma = currentMa ?: return null
-        val volts = if (voltageMillivolts in 1..20) voltageMillivolts else voltageMillivolts / 1000.0
+        val volts: Double = if (voltageMillivolts in 1..20) {
+            voltageMillivolts.toDouble()
+        } else {
+            voltageMillivolts / 1000.0
+        }
         if (volts !in 3.0..5.0) return null
-        val watts = kotlin.math.abs(ma) * volts / 1000.0
-        return watts.takeIf { it >= 1.0 && it <= 250.0 }?.let { kotlin.math.roundToInt(it) }
+        val watts = abs(ma) * volts / 1000.0
+        return watts.takeIf { it in 1.0..250.0 }?.roundToInt()
     }
 }
 
@@ -99,6 +104,19 @@ class BatteryPercentEstimator {
     private var capacityMah = BatteryPercentEstimator.DEFAULT_CAPACITY_MAH
     private var lastSampleCurrentMa: Double? = null
 
+    /**
+     * Device-specific curve learned from this phone's own charging (see [ChargeProfileLearner]).
+     * When present it replaces the model-wide Xiaomi table, which is what takes the estimate from
+     * "right on average" to "right on *this* battery".
+     */
+    var learnedProfile: LearnedBatteryProfile = LearnedBatteryProfile.EMPTY
+        set(value) {
+            field = value
+            value.deviceCapacityMah
+                .takeIf { it in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH }
+                ?.let { capacityMah = it }
+        }
+
     fun update(sample: BatterySample): PreciseBatteryReading? {
         val raw = sample.rawPercent.coerceIn(0, 100)
         capacityMah = resolveCapacity(sample)
@@ -113,6 +131,9 @@ class BatteryPercentEstimator {
             estimate = raw.toDouble()
             rememberCounter(sample)
             lastDirection = direction
+            // The very first sample still knows the current and the charger, so the rate (and
+            // therefore the time-to-full shown next to it) is available immediately.
+            lastPercentPerMinute = percentPerMinute(sample, estimate)
             return reading(estimate, raw, SOURCE_RAW, RAW_FIRST_CONFIDENCE, direction)
         }
 
@@ -175,7 +196,11 @@ class BatteryPercentEstimator {
         estimate = 0.0
         lastDirection = BatteryDirection.DISCHARGING
         lastPercentPerMinute = 0.0
-        capacityMah = DEFAULT_CAPACITY_MAH
+        capacityMah = if (learnedProfile.deviceCapacityMah in MIN_CAPACITY_MAH..MAX_CAPACITY_MAH) {
+            learnedProfile.deviceCapacityMah
+        } else {
+            DEFAULT_CAPACITY_MAH
+        }
         lastSampleCurrentMa = null
     }
 
@@ -211,11 +236,7 @@ class BatteryPercentEstimator {
         var guard = 0
         while (remaining > 0 && guard < MAX_CURVE_STEPS) {
             val whole = percent.toInt().coerceIn(0, 99)
-            val interval = XiaomiChargeRates.forCharger(
-                source = sourceOf(sample.plugged),
-                powerMaxWatts = sample.powerMaxWatts,
-                quickChargeType = sample.quickChargeType
-            ).percentIntervalMillis(capacityMah, whole)
+            val interval = ratesFor(sample).percentIntervalMillis(capacityMah, whole)
             if (remaining >= interval) {
                 // Whole percent crossed inside this gap: each step is one point of the curve.
                 remaining -= interval
@@ -237,12 +258,7 @@ class BatteryPercentEstimator {
                 // mA / mAh is 1/h, so this is a share of the pack per hour: divide to get %/min.
                 return abs(currentMa) / capacityMah * 100.0 / 60.0
             }
-            val rates = XiaomiChargeRates.forCharger(
-                source = sourceOf(sample.plugged),
-                powerMaxWatts = sample.powerMaxWatts,
-                quickChargeType = sample.quickChargeType
-            )
-            return rates.percentPerMinute(capacityMah, percent)
+            return ratesFor(sample).percentPerMinute(capacityMah, percent)
         }
         val currentMa = sample.currentMa
         return if (currentMa != null && abs(currentMa) >= MIN_MEANINGFUL_MA) {
@@ -295,6 +311,31 @@ class BatteryPercentEstimator {
         sample.plugged != 0 && sample.status == STATUS_CHARGING -> BatteryDirection.CHARGING
         sample.status == STATUS_FULL -> BatteryDirection.CHARGING
         else -> BatteryDirection.DISCHARGING
+    }
+
+    /**
+     * The curve used for extrapolation: this device's measured rates when calibration has
+     * enough data for the charger in use, the Xiaomi population table otherwise. A partially
+     * calibrated band is blended by its confidence so a handful of samples cannot make things
+     * worse than the defaults.
+     */
+    internal fun ratesFor(sample: BatterySample): XiaomiChargeRates {
+        val fallback = XiaomiChargeRates.forCharger(
+            source = sourceOf(sample.plugged),
+            powerMaxWatts = sample.powerMaxWatts,
+            quickChargeType = sample.quickChargeType
+        )
+        val learned = learnedProfile.bands[ChargerBand.of(sample).key()] ?: return fallback
+        if (learned.ccRateMa <= 0) return fallback
+        val weight = learned.confidence.coerceIn(0.0, 1.0)
+        if (weight <= 0.0) return fallback
+        val learnedRates = learned.toChargeRates()
+        fun blend(model: Int, measured: Int): Int =
+            (model * (1.0 - weight) + measured * weight).roundToInt().coerceAtLeast(1)
+        return XiaomiChargeRates(
+            fastRateMa = blend(fallback.fastRateMa, learnedRates.fastRateMa),
+            cvRateMa = blend(fallback.cvRateMa, learnedRates.cvRateMa)
+        )
     }
 
     private fun sourceOf(plugged: Int): ChargingSource = when {

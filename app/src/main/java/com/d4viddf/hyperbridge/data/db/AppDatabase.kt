@@ -117,7 +117,8 @@ abstract class AppDatabase : RoomDatabase() {
                         `source` TEXT,
                         `peakWatts` INTEGER,
                         `capacityMah` INTEGER NOT NULL,
-                        `energyWh` REAL NOT NULL
+                        `energyWh` REAL NOT NULL,
+                        `averageCurrentMa` REAL
                     )
                     """.trimIndent()
                 )
