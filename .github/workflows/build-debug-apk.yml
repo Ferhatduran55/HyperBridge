@@ -135,7 +135,7 @@ jobs:
             const owner = context.repo.owner;
             const issue_number = context.issue.number;
             const nightlyLink = `https://nightly.link/${owner}/${repo}/actions/runs/${runId}/HyperBridge-debug-apk.zip`;
-            const commitSha = context.sha.substring(0, 7);
+            const commitSha = (context.payload.pull_request?.head?.sha ?? context.sha).substring(0, 7);
 
             const directApk = `https://github.com/${owner}/${repo}/releases/download/debug-latest/app-debug.apk`;
             const body = `### 📱 Debug APK Ready for Testing
