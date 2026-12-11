@@ -41,6 +41,38 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      # An APK that is unsigned, mis-signed, or has an unexpected SDK range installs as
+      # "problem with the file" on the phone with no useful detail. Verify it here instead, so a
+      # broken package fails the build rather than the install.
+      - name: Verify APK is installable
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SIZE=$(stat -c%s "$APK")
+          echo "APK size: $SIZE bytes"
+          # 1) It must be a real zip with an AndroidManifest and a signature block.
+          unzip -l "$APK" | grep -q "AndroidManifest.xml" || { echo "::error::no AndroidManifest.xml in APK"; exit 1; }
+          unzip -l "$APK" | grep -qE "META-INF/(CERT|.*\.(RSA|DSA|EC))" || { echo "::error::APK carries no signature"; exit 1; }
+          # 2) The signature must actually verify against the APK contents.
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+          # 3) Record what the phone will be told it needs.
+          "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+          {
+            echo ""
+            echo "### APK verification"
+            echo ""
+            echo "\`\`\`"
+            "$BUILD_TOOLS/apksigner" verify --print-certs "$APK"
+            "$BUILD_TOOLS/aapt2" dump badging "$APK" | grep -E "^(package|sdkVersion|targetSdkVersion)" || true
+            echo "\`\`\`"
+            echo ""
+            echo "SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+            echo ""
+            echo "Size: $SIZE bytes"
+          } >> $GITHUB_STEP_SUMMARY
+
       - name: Upload Debug APK Artifact
         id: upload-artifact
         uses: actions/upload-artifact@v4
@@ -59,6 +91,8 @@ jobs:
           echo "- **[Direct 1-Click Download via nightly.link](https://nightly.link/${{ github.repository }}/actions/runs/${{ github.run_id }}/HyperBridge-debug-apk.zip)** *(no login required)*" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
           echo "> 💡 *Note: GitHub Actions artifacts are packaged into a \`.zip\` file by GitHub. Extract the archive to install \`app-debug.apk\`.*" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "SHA-256 of the APK inside: \`$(sha256sum app/build/outputs/apk/debug/app-debug.apk | cut -d' ' -f1)\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Comment on PR with Download Links
         if: github.event_name == 'pull_request'
