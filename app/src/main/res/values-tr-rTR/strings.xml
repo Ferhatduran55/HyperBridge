@@ -1905,7 +1905,7 @@
     <string name="battery_setup_capacity_title">Pil kapasiteniz nedir?</string>
     <string name="battery_setup_capacity_desc">Pilin üzerinde veya telefon özelliklerinde yazan değer. Android yalnızca yuvarlanmış bir değer verir; tahminleri kesinleştiren bu bilgidir.</string>
     <string name="battery_setup_capacity_value">%1$d mAh</string>
-    <string name="battery_setup_health_hint">Tahmini sağlık: orijinal kapasitenin yaklaşık %%%1$d kadarı</string>
+    <string name="battery_setup_health_hint">Tahmini sağlık: orijinal kapasitenin yaklaşık %%1$d kadarı</string>
     <string name="battery_setup_usage_title">Telefonu nasıl kullanıyorsunuz?</string>
     <string name="battery_setup_usage_desc">Bu uygulamanın zaten kaydettiği oturumlardan çıkarıldı. Yalnızca ölçülen alışkanlık gerçek kullanımınıza uymuyorsa değiştirin — yoğun kullanım daha gürültülü okuma demektir, bu yüzden kalibrasyon veriye güvenmeden önce daha fazla kanıt bekler.</string>
     <string name="battery_setup_usage_measured_title">Ölçüldü: %1$s kullanım</string>

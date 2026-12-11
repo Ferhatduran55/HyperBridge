@@ -66,6 +66,15 @@ jobs:
           }
           echo "$VERIFY"
 
+          # The APK must be signed by the committed debug key, otherwise the build cannot be
+          # installed over a previous one. Fail loudly if AGP ever falls back to a throwaway key.
+          EXPECTED=E6:D8:64:C8:AF:3E:CB:8D:CF:95:00:C6:F2:99:20:9D:7D:49:31:CC:58:BD:2D:BF:B7:5B:3E:08:6F:74:44:E9
+          GOT=$(printf '%s\n' "$VERIFY" | sed -n 's/.*certificate SHA-256 digest: //p' | tr '[:lower:]' '[:upper:]')
+          if [ "$GOT" != "$(printf '%s' "$EXPECTED" | tr -d ':')" ]; then
+            echo "::error::APK signed with $GOT, expected $EXPECTED"
+            exit 1
+          fi
+
           BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK" 2>/dev/null || true)
           printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
 

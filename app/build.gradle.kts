@@ -9,6 +9,21 @@ android {
     namespace = "com.d4viddf.hyperbridge"
     compileSdk = 37
 
+    // A debug build signed with a throwaway key can only be installed once. AGP mints a fresh
+    // debug key whenever there is no ~/.android/debug.keystore, which is the case on every CI
+    // runner, so each build got a different certificate and the next one refused to install over
+    // the last ("app not installed", or a bare "problem with the file"). A stable, committed key
+    // makes every debug build upgradeable in place.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = rootProject.file("keystore/debug.p12")
+            storePassword = "hyperbridge-debug"
+            keyAlias = "hyperbridge-debug"
+            keyPassword = "hyperbridge-debug"
+            storeType = "pkcs12"
+        }
+    }
+
     defaultConfig {
         // The debug build uses its own application id so it can be installed side by side with
         // a release/store build instead of colliding with it.
@@ -21,6 +36,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

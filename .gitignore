@@ -63,3 +63,7 @@ gradle/gradle-daemon-jvm.properties
 .idea/deploymentTargetSelector.xml
 .idea/misc.xml
 /REMOVED_STRINGS_DOCUMENTATION.md
+
+# The debug signing key is deliberately committed (see app/build.gradle.kts): CI runners have no
+# ~/.android, so an implicit debug key would differ on every build and break in-place upgrades.
+!keystore/debug.p12
