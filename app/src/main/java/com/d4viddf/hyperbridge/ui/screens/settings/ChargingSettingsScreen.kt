@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.Card
@@ -70,6 +71,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,10 +126,21 @@ fun ChargingSettingsScreen(
     val batteryConfig by preferences.chargingBatteryConfigFlow.collectAsState(
         initial = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.DEFAULT
     )
-    // First run: the setup flow opens itself once so the numbers start out right.
+    // First run: the setup flow offers itself exactly once, ever. Two separate guards, because a
+    // single one has now failed twice in the field:
+    //
+    //  * `dismissedThisSession` is plain composition state. The flow re-emits `batteryConfig` from
+    //    the database every couple of seconds (calibration writes recompose this screen), and a
+    //    re-emitted copy still carries `offered = false` until the write lands. Without this latch
+    //    the sheet reopens on the very next emission, which is what the user sees as "it comes up
+    //    every time".
+    //  * the persisted `offered` flag stops it on later launches.
     var showSetup by remember { mutableStateOf(false) }
-    LaunchedEffect(batteryConfig.configured) {
-        if (!batteryConfig.configured) showSetup = true
+    var dismissedThisSession by remember { mutableStateOf(false) }
+    LaunchedEffect(batteryConfig.configured, batteryConfig.offered, dismissedThisSession) {
+        if (!batteryConfig.configured && !batteryConfig.offered && !dismissedThisSession) {
+            showSetup = true
+        }
     }
     var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
     var calibrationReset by remember { mutableStateOf(false) }
@@ -189,10 +202,20 @@ fun ChargingSettingsScreen(
         ) {
             BatteryConfigurationSheet(
                 initial = batteryConfig,
-                onDismiss = { showSetup = false },
-                onSave = {
-                    scope.launch { preferences.setChargingBatteryConfig(it) }
+                measuredCapacityMah = ChargingIslandController.lastMeasuredCapacityMah,
+                usageInsight = ChargingIslandController.lastUsageInsight,
+                onDismiss = {
+                    // Dismissed, not configured: keep the defaults but stop re-offering the flow.
+                    dismissedThisSession = true
                     showSetup = false
+                    // Written through the in-memory cache synchronously: the next launch must not
+                    // depend on this coroutine surviving the screen going away.
+                    preferences.setChargingBatteryConfigNow(batteryConfig.copy(offered = true))
+                },
+                onSave = {
+                    dismissedThisSession = true
+                    showSetup = false
+                    preferences.setChargingBatteryConfigNow(it.copy(offered = true, configured = true))
                 }
             )
         }
@@ -575,6 +598,10 @@ fun ChargingSettingsContent(
                 onSelect = onPerformancePlanChange
             )
 
+            Spacer(modifier = Modifier.height(16.dp))
+
+            DeviceReadingsCard(readings = ChargingIslandController.lastDeviceReadings)
+
             Spacer(modifier = Modifier.height(32.dp))
         }
     }
@@ -812,6 +839,159 @@ private fun CalibrationCard(
  * Shows what the app believes about this pack, and reopens the setup flow so it can be corrected
  * later (a battery replacement makes every stored figure wrong).
  */
+/**
+ * Shows what the phone reports, unedited: model, Android version, the current unit the kernel
+ * uses, the capacities involved, the measured voltage anchors, and the platform's own power
+ * model. When a figure looks wrong this is where the evidence is, instead of a guess about why.
+ */
+@Composable
+private fun DeviceReadingsCard(
+    readings: com.d4viddf.hyperbridge.service.charging.DeviceReadings
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Outlined.Memory,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.width(20.dp))
+                Text(
+                    text = stringResource(R.string.charging_readings_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = stringResource(R.string.charging_readings_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(16.dp))
+
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_device),
+                value = readings.deviceLabel.ifBlank { "—" }
+            )
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_android),
+                value = readings.androidLabel.ifBlank { "—" }
+            )
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_current_unit),
+                value = readings.currentUnitLabel.ifBlank { "—" }
+            )
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_raw_current),
+                value = if (readings.rawCurrent != 0) readings.rawCurrent.toString() else "—"
+            )
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_system_capacity),
+                value = if (readings.systemCapacityMah > 0) {
+                    "${readings.systemCapacityMah} mAh"
+                } else {
+                    stringResource(R.string.charging_readings_hidden)
+                }
+            )
+            ReadingRow(
+                label = stringResource(R.string.charging_readings_configured_capacity),
+                value = "${readings.configuredCapacityMah} mAh"
+            )
+            // The anchors only exist once the pack has been seen near empty and near full, which
+            // can take days. Show the voltage arriving right now, and add the learned range
+            // beneath it once it exists instead of leaving the row on "measuring".
+            if (readings.lastVolts > 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage),
+                    value = stringResource(
+                        R.string.charging_readings_voltage_now,
+                        String.format(java.util.Locale.US, "%.2f", readings.lastVolts)
+                    )
+                )
+            }
+            if (readings.hasVoltageAnchors) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage_anchors),
+                    value = stringResource(
+                        R.string.charging_readings_voltage_value,
+                        String.format(java.util.Locale.US, "%.2f", readings.emptyVolts),
+                        String.format(java.util.Locale.US, "%.2f", readings.fullVolts)
+                    )
+                )
+            } else if (readings.lastVolts <= 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage),
+                    value = stringResource(R.string.charging_readings_pending)
+                )
+            }
+            if (readings.chargingFullVolts > 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_charging_peak),
+                    value = stringResource(
+                        R.string.charging_readings_charging_value,
+                        String.format(java.util.Locale.US, "%.2f", readings.chargingFullVolts),
+                        String.format(java.util.Locale.US, "%.2f", readings.sagVolts)
+                    )
+                )
+            }
+            if (readings.chargingDrawWatts > 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_load),
+                    value = if (readings.chargingDrawSamples >= com.d4viddf.hyperbridge.service.charging.ChargingLoadModel.MIN_SAMPLES) {
+                        stringResource(
+                            R.string.charging_readings_load_value,
+                            String.format(java.util.Locale.US, "%.1f", readings.chargingDrawWatts)
+                        )
+                    } else {
+                        stringResource(
+                            R.string.charging_readings_load_early,
+                            String.format(java.util.Locale.US, "%.1f", readings.chargingDrawWatts)
+                        )
+                    }
+                )
+            }
+            if (readings.powerProfileConstants.isNotEmpty()) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_power_model),
+                    value = readings.powerProfileSummary
+                )
+            }
+        }
+    }
+}
+
+/** One label on the left, its value right-aligned so a list of numbers stays scannable. */
+@Composable
+private fun ReadingRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.Top
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodySmall,
+            fontWeight = FontWeight.Medium,
+            textAlign = TextAlign.End,
+            modifier = Modifier.weight(1.4f)
+        )
+    }
+}
+
 @Composable
 private fun BatteryConfigCard(
     config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration,
@@ -846,11 +1026,23 @@ private fun BatteryConfigCard(
                 )
                 Text(
                     text = if (config.configured) {
-                        stringResource(
-                            R.string.battery_setup_pack_summary,
-                            config.effectiveCapacityMah,
-                            config.nominalPackVolts
-                        )
+                        if (config.hasVoltageAnchors) {
+                            stringResource(
+                                R.string.battery_setup_pack_summary_measured,
+                                config.effectiveCapacityMah,
+                                String.format(
+                                    java.util.Locale.US,
+                                    "%.2f",
+                                    config.nominalPackVolts
+                                )
+                            )
+                        } else {
+                            stringResource(
+                                R.string.battery_setup_pack_summary,
+                                config.effectiveCapacityMah,
+                                String.format(java.util.Locale.US, "%.2f", config.nominalPackVolts)
+                            )
+                        }
                     } else {
                         stringResource(R.string.battery_setup_run_desc)
                     },

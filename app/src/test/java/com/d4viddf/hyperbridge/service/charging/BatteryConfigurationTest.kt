@@ -24,14 +24,40 @@ class BatteryConfigurationTest {
     }
 
     @Test
-    fun `parallel cells add capacity and series cells add voltage`() {
+    fun `the entered capacity is the pack total and nothing rescales it`() {
         val single = BatteryConfiguration(capacityMah = 5_000)
         assertEquals(5_000, single.effectiveCapacityMah)
-        assertEquals(3.85, single.nominalPackVolts, 0.001)
 
-        val doubled = single.copy(parallelStrings = 2, seriesCells = 2)
-        assertEquals(10_000, doubled.effectiveCapacityMah)
-        assertEquals(7.7, doubled.nominalPackVolts, 0.001)
+        // Big-battery phones are first class: 15000 mAh decodes and is used verbatim.
+        val big = BatteryConfiguration(capacityMah = 15_000)
+        assertEquals(15_000, big.effectiveCapacityMah)
+        assertEquals(
+            15_000,
+            BatteryConfiguration.decode(BatteryConfiguration.encode(big)).effectiveCapacityMah
+        )
+    }
+
+    @Test
+    fun `measured voltage anchors survive a round trip`() {
+        val anchors = VoltageAnchors(
+            restingEmptyVolts = 3.42,
+            restingFullVolts = 4.31,
+            chargingFullVolts = 4.48,
+            settledFullVolts = 4.31,
+            samples = 12
+        )
+        val config = BatteryConfiguration(capacityMah = 6_000, configured = true)
+            .withVoltageAnchors(anchors)
+        val decoded = BatteryConfiguration.decode(BatteryConfiguration.encode(config))
+
+        assertTrue(decoded.hasVoltageAnchors)
+        assertEquals(3.42, decoded.measuredEmptyVolts, 0.001)
+        assertEquals(4.31, decoded.measuredFullVolts, 0.001)
+        assertEquals(4.48, decoded.chargingFullVolts, 0.001)
+        assertEquals(anchors.restingSagVolts, decoded.restingSagVolts, 0.001)
+        assertEquals(12, decoded.voltageSamples)
+        // The mid point is the middle of this phone's own pair, not a generic 3.85 V cell.
+        assertEquals(3.865, decoded.nominalPackVolts, 0.001)
     }
 
     @Test

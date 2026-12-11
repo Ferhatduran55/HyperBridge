@@ -16,6 +16,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.d4viddf.hyperbridge.R
 import com.d4viddf.hyperbridge.data.AppPreferences
+import com.d4viddf.hyperbridge.data.battery.BatteryStatsRange
 import com.d4viddf.hyperbridge.data.battery.BatteryStatsRepository
 import com.d4viddf.hyperbridge.data.db.AppDatabase
 import com.d4viddf.hyperbridge.data.theme.ThemeRepository
@@ -69,6 +70,9 @@ class ChargingIslandController(
     private val recentCurrentSamples = ArrayDeque<Int>(MAX_CURRENT_SAMPLES)
     private val designCapacityMah: Int by lazy { readDesignCapacityMah(context) }
 
+    /** Platform power-model constants, read once; they are static for the life of the process. */
+    private val powerProfileConstants: List<Pair<String, Int>> by lazy { readPowerProfileConstants(context) }
+
     /** Fuses the coarse system percentage with the gauge counter into a one-decimal value. */
     private val estimator = BatteryPercentEstimator()
     private val statsRepository: BatteryStatsRepository by lazy {
@@ -83,6 +87,11 @@ class ChargingIslandController(
     }
 
     @Volatile private var statsEnabled = true
+
+    /** Last raw CURRENT_NOW exactly as the kernel returned it, for the diagnostics panel. */
+    @Volatile private var lastRawCurrent: Int = 0
+    /** Last pack voltage from a reading, for the diagnostics panel. */
+    @Volatile private var lastVolts: Double = 0.0
     @Volatile private var calibrationEnabled = true
     @Volatile private var plan = ChargingPerformancePlan.DEFAULT
     /** Plugged in but the load is winning; statistics and the UI label the session accordingly. */
@@ -120,8 +129,11 @@ class ChargingIslandController(
         plan = preferences.getChargingPerformancePlanSync()
         batteryConfig = preferences.getChargingBatteryConfigSync()
         calibrationLearner.configuration = batteryConfig
-        activeController = this
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
+        ChargingStateResolver.voltageModel = modelFor(batteryConfig)
+        ChargingStateResolver.loadModel =
+            ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
+        activeController = this
         estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
         syncListening()
@@ -143,6 +155,11 @@ class ChargingIslandController(
             preferences.chargingBatteryConfigFlow.collectLatest { config ->
                 batteryConfig = config
                 calibrationLearner.configuration = config
+                // The voltage curve follows what this device has been measured to do, falling
+                // back to the generic shape only until the first anchors arrive.
+                ChargingStateResolver.voltageModel = modelFor(config)
+                ChargingStateResolver.loadModel =
+                    ChargingLoadModel.of(config, calibrationLearner.loadModel)
                 estimator.learnedProfile = calibrationLearner.snapshot()
                 refresh()
             }
@@ -262,13 +279,65 @@ class ChargingIslandController(
             val snapshot = calibrationLearner.snapshot()
             estimator.learnedProfile = snapshot
             scope.launch { runCatching { preferences.setChargingLearnedProfile(snapshot) } }
+            persistAnchorsIfNeeded()
+            refreshLoadModel()
         }
+    }
+
+    /** The voltage model for this device: measured anchors first, generic shape as fallback. */
+    private fun modelFor(config: BatteryConfiguration): BatteryVoltageModel =
+        BatteryVoltageModel.of(config, mergedAnchors(config))
+
+    /**
+     * Anchors learned this run, or the ones a previous run already stored. Nothing here is
+     * requested from the user: it is read off the voltage the phone reports with every broadcast.
+     */
+    private fun mergedAnchors(config: BatteryConfiguration): VoltageAnchors {
+        val learned = calibrationLearner.voltageAnchors
+        if (learned.hasRestingPair || learned.hasChargingFull) return learned
+        return config.voltageAnchors()
+    }
+
+    /** Persists the anchors once they are worth keeping, without waiting for a full charge. */
+    /**
+     * Publishes the learned charging draw to the resolver as soon as it is measured, so the watts
+     * shown and the rate mirror the split within a few readings rather than at the next restart.
+     */
+    private fun refreshLoadModel() {
+        val model = ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
+        ChargingStateResolver.loadModel = model
+    }
+
+    private fun persistAnchorsIfNeeded() {
+        val anchors = calibrationLearner.voltageAnchors
+        if (!anchors.hasChargingFull && !anchors.hasRestingPair) return
+        val current = batteryConfig
+        if (current.measuredEmptyVolts == anchors.restingEmptyVolts &&
+            current.measuredFullVolts == anchors.restingFullVolts &&
+            current.chargingFullVolts == anchors.chargingFullVolts
+        ) {
+            return
+        }
+        val updated = current.withVoltageAnchors(anchors)
+        batteryConfig = updated
+        ChargingStateResolver.voltageModel = modelFor(updated)
+        scope.launch { runCatching { preferences.setChargingBatteryConfig(updated) } }
     }
 
     /** Drops everything learned, in memory and on disk, and re-arms the estimator with defaults. */
     private fun resetCalibration() {
         calibrationLearner.reset()
         estimator.learnedProfile = LearnedBatteryProfile.EMPTY
+        val cleared = batteryConfig.copy(
+            measuredEmptyVolts = 0.0,
+            measuredFullVolts = 0.0,
+            chargingFullVolts = 0.0,
+            restingSagVolts = 0.0,
+            voltageSamples = 0
+        )
+        batteryConfig = cleared
+        ChargingStateResolver.voltageModel = BatteryVoltageModel.of(cleared)
+        scope.launch { runCatching { preferences.setChargingBatteryConfig(cleared) } }
         calibrationProgress = CalibrationProgress.EMPTY
         profileWriteCounter = 0
         publishLive(lastLiveState)
@@ -279,11 +348,57 @@ class ChargingIslandController(
         lastLiveState = state
         lastCalibrationProgress = calibrationProgress
         lastConfiguration = batteryConfig
+        publishDeviceReadings()
+    }
+
+    /**
+     * Mirrors what the phone reported, so the diagnostics panel can show a real evidence trail.
+     * Cheap: a handful of assignments from values already in hand.
+     */
+    private fun publishDeviceReadings() {
+        val anchors = calibrationLearner.voltageAnchors
+        lastDeviceReadings = DeviceReadings(
+            deviceLabel = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim(),
+            androidLabel = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})",
+            systemCapacityMah = designCapacityMah,
+            configuredCapacityMah = batteryConfig.effectiveCapacityMah,
+            currentUnitLabel = DeviceReadings.currentUnitFor(lastRawCurrent),
+            rawCurrent = lastRawCurrent,
+            emptyVolts = anchors.restingEmptyVolts,
+            fullVolts = anchors.restingFullVolts,
+            chargingFullVolts = anchors.chargingFullVolts,
+            sagVolts = anchors.restingSagVolts,
+            voltageSamples = anchors.samples,
+            lastVolts = lastVolts,
+            chargingDrawWatts = calibrationLearner.loadModel.drawWatts,
+            chargingDrawSamples = calibrationLearner.loadModel.samples,
+            powerProfileConstants = powerProfileConstants
+        )
     }
 
     private suspend fun persist(session: BatterySession) {
         if (!statsEnabled) return
         runCatching { statsRepository.record(session) }
+        refreshMeasuredCapacity()
+    }
+
+    /**
+     * Re-derives the true pack capacity from the recorded sessions. Cheap (a range query and some
+     * arithmetic) and only runs when a session closes, so it costs nothing in steady state.
+     */
+    private suspend fun refreshMeasuredCapacity() {
+        runCatching {
+            val snapshot = statsRepository.snapshot(BatteryStatsRange.MONTH)
+            val estimate = BatteryCapacityEstimator.estimate(snapshot.sessions)
+            lastMeasuredCapacityMah = estimate?.takeIf {
+                BatteryCapacityEstimator.confidence(snapshot.sessions) >= MEASURED_CAPACITY_MIN_CONFIDENCE
+            }
+            lastUsageInsight = UsageInsight.analyze(
+                snapshot.sessions,
+                batteryConfig.effectiveCapacityMah,
+                calibrationLearner.loadModel
+            )
+        }
     }
 
     private fun registerReceiver() {
@@ -341,6 +456,7 @@ class ChargingIslandController(
             ?.takeIf { it != 0 && it != Int.MIN_VALUE && it != Int.MAX_VALUE }
             ?: batteryManager?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_AVERAGE)
                 ?.takeIf { it != 0 && it != Int.MIN_VALUE && it != Int.MAX_VALUE }
+        lastRawCurrent = rawCurrentNow ?: 0
         val smoothedCurrent = smoothCurrent(rawCurrentNow)
 
         val quickChargeIntent = lastQuickChargeIntent ?: runCatching {
@@ -362,6 +478,7 @@ class ChargingIslandController(
 
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
         val sample = batterySample(plugged = plugged, status = status, current = smoothedCurrent)
+        voltageVolts(sample).takeIf { it > 0.0 }?.let { lastVolts = it }
         val precise = estimator.update(sample)
         trackSession(sample, precise)
 
@@ -423,8 +540,11 @@ class ChargingIslandController(
      */
     private fun trackSession(sample: BatterySample, precise: PreciseBatteryReading? = null) {
         val reading = precise ?: estimator.update(sample) ?: return
-        if (calibrationEnabled && sample.plugged != 0) {
-            observeForCalibration(sample, reading)
+        if (calibrationEnabled) {
+            // Voltage is learned from plugged *and* unplugged readings; the charge curve itself
+            // only makes sense while current is flowing.
+            calibrationLearner.observeVoltage(sample)
+            if (sample.plugged != 0) observeForCalibration(sample, reading)
         }
         val chargingSource = when {
             sample.plugged and BatteryManager.BATTERY_PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
@@ -439,9 +559,18 @@ class ChargingIslandController(
             direction = reading.direction,
             chargingSource = chargingSource,
             watts = watts,
-            currentMa = reading.currentMa
+            currentMa = reading.currentMa,
+            volts = voltageVolts(sample)
         )
         if (closed != null) scope.launch { persist(closed) }
+    }
+
+    /** The reading's pack voltage in volts, or 0 when the phone did not report one. */
+    private fun voltageVolts(sample: BatterySample): Double {
+        val mv = sample.voltageMillivolts
+        if (mv <= 0) return 0.0
+        val volts = if (mv < 20) mv.toDouble() else mv / 1000.0
+        return volts.takeIf { it in 2.5..5.5 } ?: 0.0
     }
 
     private fun smoothCurrent(sample: Int?): Int? {
@@ -642,6 +771,31 @@ class ChargingIslandController(
         var lastConfiguration: BatteryConfiguration = BatteryConfiguration.DEFAULT
             private set
 
+        /**
+         * Capacity actually measured from this device's own sessions, in mAh, or null until there
+         * is enough evidence. The setup flow offers it instead of asking the user to guess.
+         */
+        @Volatile
+        var lastMeasuredCapacityMah: Int? = null
+            private set
+
+        /**
+         * What this phone's own discharge history says about how it is used. The setup flow reads
+         * it to describe the user's habit from measurements instead of asking.
+         */
+        @Volatile
+        var lastUsageInsight: UsageInsight = UsageInsight.EMPTY
+            private set
+
+        /**
+         * The last raw values the phone reported, for the diagnostics panel. Kept as-is on
+         * purpose: when a figure looks wrong, the useful evidence is what the kernel said, not
+         * what the app made of it.
+         */
+        @Volatile
+        var lastDeviceReadings: DeviceReadings = DeviceReadings()
+            private set
+
         /** Set while a live controller is running so the settings screen can reset it. */
         @Volatile
         private var activeController: ChargingIslandController? = null
@@ -665,6 +819,12 @@ class ChargingIslandController(
         /** Persist the learned curve roughly once a minute at a 1 Hz poll rate. */
         private const val PROFILE_WRITE_INTERVAL = 60
 
+        /**
+         * A capacity measurement is only published once the evidence behind it is decent; below
+         * this the shown figure would move around more than it informs.
+         */
+        private const val MEASURED_CAPACITY_MIN_CONFIDENCE = 0.45
+
         private const val ACTION_QUICK_CHARGE_TYPE = "miui.intent.action.ACTION_QUICK_CHARGE_TYPE"
         private const val EXTRA_POWER_MAX = "miui.intent.extra.POWER_MAX"
         private const val EXTRA_QUICK_CHARGE_TYPE = "miui.intent.extra.quick_charge_type"
@@ -673,11 +833,35 @@ class ChargingIslandController(
         private const val EXTRA_CHARGE_COUNTER = "charge_counter"
 
         @SuppressLint("PrivateApi")
+        /**
+         * The constants `PowerProfile` publishes: battery capacity and the average power draw of
+         * the major components, in mW. Android vendors fill these in themselves, so they are the
+         * phone's own statement about its power model — worth showing when a rate looks odd.
+         */
+        private fun readPowerProfileConstants(context: Context): List<Pair<String, Int>> = runCatching {
+            val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
+            val profile = powerProfileClass.getConstructor(Context::class.java)
+                .newInstance(context)
+            POWER_PROFILE_KEYS.mapNotNull { key ->
+                runCatching {
+                    val method = powerProfileClass.getMethod("getAveragePower", String::class.java)
+                    val value = method.invoke(profile, key) as? Double
+                    value?.toInt()?.takeIf { it > 0 }?.let { key to it }
+                }.getOrNull()
+            }
+        }.getOrDefault(emptyList())
+
+        /** Component profiles worth surfacing; anything else would be noise. */
+        private val POWER_PROFILE_KEYS = listOf(
+            "cpu.active", "cpu.idle", "wifi.on", "wifi.active",
+            "gps.on", "bluetooth.on", "screen.on", "radio.active", "radio.on"
+        )
+
         private fun readDesignCapacityMah(context: Context): Int = runCatching {
             val powerProfileClass = Class.forName("com.android.internal.os.PowerProfile")
             val powerProfile = powerProfileClass.getConstructor(Context::class.java).newInstance(context)
             val capacity = powerProfileClass.getMethod("getBatteryCapacity").invoke(powerProfile) as? Double
-            capacity?.toInt()?.takeIf { it in 2_000..15_000 } ?: 0
+            capacity?.toInt()?.takeIf { it in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH } ?: 0
         }.getOrDefault(0)
     }
 }

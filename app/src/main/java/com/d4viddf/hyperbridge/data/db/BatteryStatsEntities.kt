@@ -36,7 +36,12 @@ data class BatterySessionEntity(
     /** Estimated energy moved in Wh, precomputed at insert time. */
     val energyWh: Double,
     /** Average pack current in mA over the session (charging-positive); null when unknown. */
-    val averageCurrentMa: Double? = null
+    val averageCurrentMa: Double? = null,
+    /**
+     * Mean pack voltage measured during the session, in volts; 0 when the phone never reported
+     * one. The energy figure was computed from this, so re-reading an old row keeps its number.
+     */
+    @ColumnInfo(name = "averageVolts") val averageVolts: Double = 0.0
 )
 
 @Dao

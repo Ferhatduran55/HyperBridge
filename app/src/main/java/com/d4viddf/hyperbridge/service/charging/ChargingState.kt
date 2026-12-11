@@ -45,6 +45,21 @@ data class ChargingState(
 }
 
 object ChargingStateResolver {
+
+    /**
+     * What this device's own voltage behaviour has been observed to be. Used to sanity-check
+     * readings and to report a plausible pack voltage, never to manufacture one: a modelled
+     * voltage that is wrong for the hardware would corrupt every number derived from it.
+     */
+    @Volatile
+    var voltageModel: BatteryVoltageModel = BatteryVoltageModel.DEFAULT
+
+    /**
+     * What the phone itself draws while charging. Subtracted from the charger's rating so the
+     * estimate describes the power reaching the pack, not the power leaving the charger.
+     */
+    @Volatile
+    var loadModel: ChargingLoadModel = ChargingLoadModel.DEFAULT
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
     private const val STATUS_CHARGING = 2
     private const val STATUS_FULL = 5
@@ -104,10 +119,16 @@ object ChargingStateResolver {
                 negotiatedMaxWatts = negotiatedMax
             )
         } else null
+        // The charger's rating is an input figure, not a pack figure. Discounting the phone's own
+        // draw turns it into what the battery actually receives.
+        fun toPack(watts: Int?): Int? = watts?.let {
+            val net = loadModel.netWatts(it.toDouble()).roundToInt()
+            net.coerceAtLeast(1)
+        }
         val resolvedWatts = if (charging) {
             when (speedMode) {
-                ChargingSpeedMode.MAX_NEGOTIATED -> negotiatedMax ?: liveWatts
-                ChargingSpeedMode.REAL_TIME -> liveWatts ?: negotiatedMax
+                ChargingSpeedMode.MAX_NEGOTIATED -> toPack(negotiatedMax ?: liveWatts)
+                ChargingSpeedMode.REAL_TIME -> toPack(liveWatts ?: negotiatedMax)
             }
         } else null
         val remainingMillis = if (charging) {
@@ -172,10 +193,14 @@ object ChargingStateResolver {
         powerMaxWatts: Int = 0,
         quickChargeType: Int = 0
     ): Double {
-        val capacity = capacityMah.takeIf { it in 2_000..15_000 } ?: 5_000
-        val cellVolts = (normalizedVolts(voltageMillivolts) ?: 3.85).takeIf { it in 3.0..4.65 } ?: 3.85
-        if (watts != null && watts > 0) {
-            val milliamps = watts * 1000.0 / cellVolts
+        val capacity = capacityMah.takeIf { it in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH } ?: 5_000
+        // Only a voltage the phone actually reported is used here. A modelled voltage would be a
+        // guess about this device's cells, and it is the whole reason an estimate can be badly
+        // wrong on hardware whose pack does not match the model. No reading, no voltage maths:
+        // the CC/CV curve below does not need one.
+        val measuredVolts = normalizedVolts(voltageMillivolts)
+        if (watts != null && watts > 0 && measuredVolts != null) {
+            val milliamps = watts * 1000.0 / measuredVolts
             return milliamps / capacity * 100.0 / 60.0
         }
         return XiaomiChargeRates.forCharger(source, powerMaxWatts, quickChargeType)
@@ -286,8 +311,10 @@ object ChargingStateResolver {
             quickChargeType = quickChargeType
         )
 
-        val volts = normalizedVolts(voltageMillivolts) ?: 4.0
-        val currentMa = currentAmps(volts, currentNow)?.times(1000.0)
+        // Only a measured voltage can turn current into watts; without one the profile curve
+        // above (or the system estimate) is used instead of inventing a voltage.
+        val volts = normalizedVolts(voltageMillivolts)
+        val currentMa = volts?.let { currentAmps(it, currentNow) }?.times(1000.0)
         val currentBasedRemainingMs = if (currentMa != null && currentMa >= 250.0) {
             val remainingMah = capacityMah * (remainingPercent / 100.0)
             val taperFactor = if (percent > 90) 1.35 else 1.20
@@ -327,10 +354,10 @@ object ChargingStateResolver {
         chargeCounterMicroampHours: Int,
         percent: Int
     ): Int {
-        if (designCapacityMah in 2_000..15_000) return designCapacityMah
+        if (designCapacityMah in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH) return designCapacityMah
         if (chargeCounterMicroampHours > 0 && percent >= 15) {
             val derived = ((chargeCounterMicroampHours / 1000.0) / (percent / 100.0)).roundToInt()
-            if (derived in 2_000..15_000) return derived
+            if (derived in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH) return derived
         }
         return 5_000
     }

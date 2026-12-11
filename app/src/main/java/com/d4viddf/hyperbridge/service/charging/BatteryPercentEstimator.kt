@@ -140,7 +140,6 @@ class BatteryPercentEstimator {
             return reading(estimate, raw, SOURCE_RAW, RAW_FIRST_CONFIDENCE, direction)
         }
 
-        val previousRaw = anchorRaw
         val elapsedMs = (nowMs - lastTimestampMs).coerceIn(0L, MAX_INTERPOLATION_GAP_MS)
         val counter = sample.chargeCounterMicroampHours?.takeIf { it > 0 }
         val coulomb = coulombPercent(counter, capacityMah)
@@ -156,18 +155,14 @@ class BatteryPercentEstimator {
             else -> fallbackCandidate(sample, raw, direction, elapsedMs)
         }
 
-        // A changed integer reading means the hardware crossed a whole percent. Fast-charging
-        // Xiaomi phones can skip several whole points between two broadcasts, so the *fraction*
-        // observed so far is carried across the jump instead of being thrown away: that is what
-        // keeps the tenths continuous while the pack is filling at 2-4% per minute.
         if (raw != anchorRaw) {
+            // A changed integer reading means the hardware crossed a whole percent. The estimate
+            // moves to where it belongs inside the *new* whole percent; it must never carry the
+            // old fraction across, because a fraction near the top of the old percent (`23.9`)
+            // then lands on `24.9`, and the next samples have nowhere left to climb -- the value
+            // sticks on `.9` and skips `24.0` entirely, on every step from then on.
             anchorRaw = raw
-            val plausible = candidate.percent in raw.toDouble()..(raw + WINDOW)
-            estimate = when {
-                plausible -> candidate.percent
-                // Keep the observed fraction and move it with the jump, so fast charging stays smooth.
-                else -> estimate + (raw - previousRaw)
-            }
+            estimate = alignIntoWindow(candidate.percent, raw, direction)
         } else {
             estimate = candidate.percent
         }
@@ -283,6 +278,27 @@ class BatteryPercentEstimator {
             return ratesFor(sample).percentPerMinute(capacityMah, percent)
         }
         return 0.0
+    }
+
+    /**
+     * Where inside `[raw, raw + WINDOW]` a value belongs after the system reading crossed a whole
+     * percent.
+     *
+     * A candidate from the gauge counter or the integrated current is already an absolute state of
+     * charge, so it only needs clamping and is used as it is. A candidate that arrived by
+     * integration (`estimate + Δ`) or by curve extrapolation is only meaningful as a step from the
+     * previous estimate; once the whole percent moves, that step is spent, and the honest position
+     * is just inside the new percent. That keeps the tenths climbing smoothly (`23.7 -> 24.1 ->
+     * 24.4`) at fast-charge rates and, above all, stops the readout from jumping straight back to
+     * `.9` on every step and skipping the `.0` that the user expects to see next.
+     */
+    private fun alignIntoWindow(candidate: Double, raw: Int, direction: BatteryDirection): Double {
+        val low = raw.toDouble()
+        val high = raw + if (raw >= 100) 0.0 else WINDOW
+        if (candidate in low..high) return candidate
+        // Discharging hides at the top of the whole percent (Android shows `raw` from `raw.0`
+        // until it drops to `raw - 1`), charging climbs from the bottom.
+        return if (direction == BatteryDirection.CHARGING) low else high
     }
 
     /**
@@ -404,8 +420,8 @@ class BatteryPercentEstimator {
         const val SOURCE_RAW = "raw"
 
         const val DEFAULT_CAPACITY_MAH = 5_000
-        const val MIN_CAPACITY_MAH = 2_000
-        const val MAX_CAPACITY_MAH = 15_000
+        const val MIN_CAPACITY_MAH = BatteryConfiguration.MIN_CAPACITY_MAH
+        const val MAX_CAPACITY_MAH = BatteryConfiguration.MAX_CAPACITY_MAH
 
         /** How much of the next whole percent the estimate may anticipate. */
         const val WINDOW = 0.9

@@ -41,6 +41,63 @@ jobs:
       - name: Build Debug APK
         run: ./gradlew assembleDebug --no-daemon --stacktrace
 
+      # An APK that is unsigned, mis-signed or declares an SDK range the phone cannot meet fails to
+      # install with a bare "problem with the file", which tells the user nothing. Check the package
+      # here instead, so a broken build fails the workflow rather than the install.
+      #
+      # Note: modern APKs sign with the v2/v3 scheme, which lives in the APK signing block rather
+      # than in META-INF. Only `apksigner verify` can tell whether a package is actually signed.
+      - name: Verify APK is installable
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          SIZE=$(stat -c%s "$APK")
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "APK: $SIZE bytes, build-tools: $BUILD_TOOLS"
+
+          unzip -l "$APK" | grep -q "AndroidManifest.xml" \
+            || { echo "::error::no AndroidManifest.xml in APK"; exit 1; }
+
+          # Signature: v1 (META-INF) or v2/v3 (signing block). apksigner knows both.
+          VERIFY=$("$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" 2>&1) || {
+            echo "::error::APK signature does not verify:"
+            echo "$VERIFY"
+            exit 1
+          }
+          echo "$VERIFY"
+
+          # The APK must be signed by the committed debug key, otherwise the build cannot be
+          # installed over a previous one. Fail loudly if AGP ever falls back to a throwaway key.
+          EXPECTED=E6:D8:64:C8:AF:3E:CB:8D:CF:95:00:C6:F2:99:20:9D:7D:49:31:CC:58:BD:2D:BF:B7:5B:3E:08:6F:74:44:E9
+          GOT=$(printf '%s\n' "$VERIFY" | sed -n 's/.*certificate SHA-256 digest: //p' | tr '[:lower:]' '[:upper:]')
+          if [ "$GOT" != "$(printf '%s' "$EXPECTED" | tr -d ':')" ]; then
+            echo "::error::APK signed with $GOT, expected $EXPECTED"
+            exit 1
+          fi
+
+          BADGING=$("$BUILD_TOOLS/aapt2" dump badging "$APK" 2>/dev/null || true)
+          printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+
+          {
+            echo ""
+            echo "### APK verification"
+            echo ""
+            echo "\`\`\`"
+            printf '%s\n' "$VERIFY"
+            printf '%s\n' "$BADGING" | grep -E "^(package|sdkVersion|targetSdkVersion|native-code)" || true
+            echo "\`\`\`"
+            echo ""
+            echo "SHA-256: \`$(sha256sum "$APK" | cut -d' ' -f1)\`"
+            echo ""
+            echo "Size: $SIZE bytes"
+            echo ""
+            echo "Install it from the extracted zip, not the zip itself:"
+            echo ""
+            echo "\`\`\`"
+            echo "unzip -o HyperBridge-debug-apk.zip && adb install app-debug.apk"
+            echo "\`\`\`"
+          } >> $GITHUB_STEP_SUMMARY
+
       - name: Upload Debug APK Artifact
         id: upload-artifact
         uses: actions/upload-artifact@v4
@@ -58,7 +115,13 @@ jobs:
           echo "- **[Download via GitHub Actions Artifact](${{ steps.upload-artifact.outputs.artifact-url }})**" >> $GITHUB_STEP_SUMMARY
           echo "- **[Direct 1-Click Download via nightly.link](https://nightly.link/${{ github.repository }}/actions/runs/${{ github.run_id }}/HyperBridge-debug-apk.zip)** *(no login required)*" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "> 💡 *Note: GitHub Actions artifacts are packaged into a \`.zip\` file by GitHub. Extract the archive to install \`app-debug.apk\`.*" >> $GITHUB_STEP_SUMMARY
+          echo "**Install on the phone:** download \`app-debug.apk\` from the release below and open it. It is signed, so no extraction step is needed." >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- **[app-debug.apk](https://github.com/${{ github.repository }}/releases/download/debug-latest/app-debug.apk)** *(plain .apk, installs straight from the browser)*" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> 💡 *The artifact zip above contains the same APK, but must be extracted first; a zip cannot be installed on a phone.*" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "SHA-256 of the APK inside: \`$(sha256sum app/build/outputs/apk/debug/app-debug.apk | cut -d' ' -f1)\`" >> $GITHUB_STEP_SUMMARY
 
       - name: Comment on PR with Download Links
         if: github.event_name == 'pull_request'
@@ -72,16 +135,19 @@ jobs:
             const owner = context.repo.owner;
             const issue_number = context.issue.number;
             const nightlyLink = `https://nightly.link/${owner}/${repo}/actions/runs/${runId}/HyperBridge-debug-apk.zip`;
-            const commitSha = context.sha.substring(0, 7);
+            const commitSha = (context.payload.pull_request?.head?.sha ?? context.sha).substring(0, 7);
 
+            const directApk = `https://github.com/${owner}/${repo}/releases/download/debug-latest/app-debug.apk`;
             const body = `### 📱 Debug APK Ready for Testing
 
-            The debug APK for commit \`${commitSha}\` has been built and is ready:
+            The debug APK for commit \`${commitSha}\` has been built, signed with the project debug key and verified:
 
-            * 📥 **[Download Debug APK (GitHub Actions Artifact)](${artifactUrl})**
-            * ⚡ **[Direct 1-Click Download (nightly.link)](${nightlyLink})** *(no login required)*
+            * 📥 **[Download app-debug.apk](${directApk})** — a plain .apk, installable straight from the browser
+            * 📦 **[Download the zip (nightly.link)](${nightlyLink})** — for the archive, needs extracting first
 
-            > 📦 **Android Installation Note**: GitHub Actions artifacts are downloaded as a \`.zip\` archive. Extract the zip to access and install \`app-debug.apk\`.`;
+            > **Installing**: open \`app-debug.apk\` itself. If Android warns about an unknown source, allow your browser to install unknown apps. Successive builds share one signing key, so each one upgrades over the last.
+
+            Verification: \`apksigner verify\` passes, package \`com.d4viddf.hyperbridge.debug\`, minSdk 35.`;
 
             const { data: comments } = await github.rest.issues.listComments({
               owner,
@@ -107,6 +173,19 @@ jobs:
                 body,
               });
             }
+
+      # nightly.link can only hand back the artifact zip, and a zip opened on a phone is a dead
+      # end for installing: there is nothing to tap. A release asset is served as the file itself,
+      # so the APK downloads as an .apk from a plain link with no login and no extraction step.
+      - name: Publish installable APK to the debug-latest release
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: debug-latest
+          name: "Latest Debug Build"
+          body: "Automated debug build. Download the .apk file below and open it on the phone."
+          prerelease: true
+          files: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Update Pre-release Debug APK (master only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'

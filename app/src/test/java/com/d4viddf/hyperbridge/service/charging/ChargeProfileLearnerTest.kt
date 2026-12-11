@@ -258,4 +258,36 @@ class ChargeProfileLearnerTest {
         val calibrated = estimateError(learner, 6_000, 5_400)
         assertTrue("calibrated=$calibrated uncalibrated=$uncalibrated", calibrated <= uncalibrated)
     }
+
+    @Test
+    fun `voltage anchors are learned from plugged and unplugged readings alike`() {
+        val learner = ChargeProfileLearner()
+
+        fun reading(percent: Int, millivolts: Int, plugged: Int) = BatterySample(
+            timestampMs = 0,
+            rawPercent = percent,
+            currentMa = null,
+            voltageMillivolts = millivolts,
+            status = if (plugged != 0) 2 else 3,
+            plugged = plugged,
+            designCapacityMah = 5_000
+        )
+
+        // Full on the charger, then the same level once it is unplugged.
+        learner.observeVoltage(reading(100, 4_480, plugged = 1))
+        learner.observeVoltage(reading(100, 4_320, plugged = 0))
+        // Bottom of the range, resting.
+        learner.observeVoltage(reading(1, 3_440, plugged = 0))
+
+        val anchors = learner.voltageAnchors
+        assertEquals(4_480.0 / 1000, anchors.chargingFullVolts, 0.001)
+        assertEquals(4_320.0 / 1000, anchors.restingFullVolts, 0.001)
+        assertEquals(3_440.0 / 1000, anchors.restingEmptyVolts, 0.001)
+        assertEquals(0.16, anchors.restingSagVolts, 0.001)
+
+        // A restart resumes from the stored configuration instead of starting over.
+        val resumed = ChargeProfileLearner()
+        resumed.configuration = BatteryConfiguration.DEFAULT.withVoltageAnchors(anchors)
+        assertEquals(anchors.restingEmptyVolts, resumed.voltageAnchors.restingEmptyVolts, 0.001)
+    }
 }
