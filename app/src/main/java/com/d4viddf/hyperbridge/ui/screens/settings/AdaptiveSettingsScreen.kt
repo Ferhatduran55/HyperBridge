@@ -660,7 +660,7 @@ private fun RenderSettingsDestination(
                                 onRestoreSuccess()
                             } else {
                                 val error = result.exceptionOrNull()?.message ?: ""
-                                Toast.makeText(context, importFailedMsg.format(error), Toast.LENGTH_LONG).show()
+                                Toast.makeText(context, importFailedMsg.replace("%s", error), Toast.LENGTH_LONG).show()
                             }
                         }
                     }

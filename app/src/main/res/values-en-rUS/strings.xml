@@ -593,7 +593,7 @@
     <string name="battery_setup_capacity_title">What is your battery capacity?</string>
     <string name="battery_setup_capacity_desc">The figure printed on the battery or in your phone specs. Android only reports a rounded value, so this is what makes the estimates exact.</string>
     <string name="battery_setup_capacity_value">%1$d mAh</string>
-    <string name="battery_setup_health_hint">Estimated health: about %1$d%% of the original capacity</string>
+    <string name="battery_setup_health_hint">Healthy packs hold most of their rated capacity; a large drop below that is what makes the runtime shrink.</string>
     <string name="battery_setup_usage_title">How do you use the phone?</string>
     <string name="battery_setup_usage_desc">Inferred from the sessions this app has already recorded. Change it only if the measured habit does not match how you really use the phone — heavier use means noisier readings, so calibration waits for more evidence before trusting them.</string>
     <string name="battery_setup_usage_measured_title">Measured: %1$s use</string>
