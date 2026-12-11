@@ -90,6 +90,8 @@ class ChargingIslandController(
 
     /** Last raw CURRENT_NOW exactly as the kernel returned it, for the diagnostics panel. */
     @Volatile private var lastRawCurrent: Int = 0
+    /** Last pack voltage from a reading, for the diagnostics panel. */
+    @Volatile private var lastVolts: Double = 0.0
     @Volatile private var calibrationEnabled = true
     @Volatile private var plan = ChargingPerformancePlan.DEFAULT
     /** Plugged in but the load is winning; statistics and the UI label the session accordingly. */
@@ -367,6 +369,7 @@ class ChargingIslandController(
             chargingFullVolts = anchors.chargingFullVolts,
             sagVolts = anchors.restingSagVolts,
             voltageSamples = anchors.samples,
+            lastVolts = lastVolts,
             chargingDrawWatts = calibrationLearner.loadModel.drawWatts,
             chargingDrawSamples = calibrationLearner.loadModel.samples,
             powerProfileConstants = powerProfileConstants
@@ -475,6 +478,7 @@ class ChargingIslandController(
 
         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
         val sample = batterySample(plugged = plugged, status = status, current = smoothedCurrent)
+        voltageVolts(sample).takeIf { it > 0.0 }?.let { lastVolts = it }
         val precise = estimator.update(sample)
         trackSession(sample, precise)
 

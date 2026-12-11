@@ -1875,6 +1875,8 @@
     <string name="charging_readings_load_early">%1$s W, 측정 중…</string>
     <string name="charging_readings_power_model">전력 모델</string>
     <string name="charging_readings_pending">측정 중…</string>
+    <string name="charging_readings_voltage_now">현재 %1$s V · 측정됨</string>
+    <string name="charging_readings_voltage_anchors">학습된 범위</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">%2$d단계 중 %1$d단계</string>
     <string name="battery_setup_capacity_other">기타 용량</string>

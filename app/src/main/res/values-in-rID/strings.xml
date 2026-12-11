@@ -1875,6 +1875,8 @@
     <string name="charging_readings_load_early">%1$s W, mengukur…</string>
     <string name="charging_readings_power_model">Model daya</string>
     <string name="charging_readings_pending">Mengukur…</string>
+    <string name="charging_readings_voltage_now">%1$s V saat ini · terukur</string>
+    <string name="charging_readings_voltage_anchors">Rentang terpelajari</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Langkah %1$d dari %2$d</string>
     <string name="battery_setup_capacity_other">Kapasitas lain</string>

@@ -33,6 +33,14 @@ data class DeviceReadings(
     val sagVolts: Double = 0.0,
     /** Readings behind the anchors. */
     val voltageSamples: Int = 0,
+    /**
+     * Pack voltage from the most recent reading, as the phone reported it.
+     *
+     * The low/high anchors above only exist once the pack has been seen near empty and near full,
+     * which on a phone that rarely drops below 20% can take days — so the panel used to sit on
+     * "measuring" while a perfectly good voltage arrived every few seconds.
+     */
+    val lastVolts: Double = 0.0,
     /** Smoothed power the phone keeps for itself while charging, and the samples behind it. */
     val chargingDrawWatts: Double = 0.0,
     val chargingDrawSamples: Int = 0,

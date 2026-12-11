@@ -903,18 +903,33 @@ private fun DeviceReadingsCard(
                 label = stringResource(R.string.charging_readings_configured_capacity),
                 value = "${readings.configuredCapacityMah} mAh"
             )
-            ReadingRow(
-                label = stringResource(R.string.charging_readings_voltage),
-                value = if (readings.hasVoltageAnchors) {
-                    stringResource(
+            // The anchors only exist once the pack has been seen near empty and near full, which
+            // can take days. Show the voltage arriving right now, and add the learned range
+            // beneath it once it exists instead of leaving the row on "measuring".
+            if (readings.lastVolts > 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage),
+                    value = stringResource(
+                        R.string.charging_readings_voltage_now,
+                        String.format(java.util.Locale.US, "%.2f", readings.lastVolts)
+                    )
+                )
+            }
+            if (readings.hasVoltageAnchors) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage_anchors),
+                    value = stringResource(
                         R.string.charging_readings_voltage_value,
                         String.format(java.util.Locale.US, "%.2f", readings.emptyVolts),
                         String.format(java.util.Locale.US, "%.2f", readings.fullVolts)
                     )
-                } else {
-                    stringResource(R.string.charging_readings_pending)
-                }
-            )
+                )
+            } else if (readings.lastVolts <= 0.0) {
+                ReadingRow(
+                    label = stringResource(R.string.charging_readings_voltage),
+                    value = stringResource(R.string.charging_readings_pending)
+                )
+            }
             if (readings.chargingFullVolts > 0.0) {
                 ReadingRow(
                     label = stringResource(R.string.charging_readings_charging_peak),

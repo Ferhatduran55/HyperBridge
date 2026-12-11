@@ -565,6 +565,8 @@
     <string name="charging_readings_load_early">%1$s W, measuring…</string>
     <string name="charging_readings_power_model">Power model</string>
     <string name="charging_readings_pending">Measuring…</string>
+    <string name="charging_readings_voltage_now">%1$s V right now · measured</string>
+    <string name="charging_readings_voltage_anchors">Learned range</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Step %1$d of %2$d</string>
     <string name="battery_setup_capacity_other">Other capacity</string>

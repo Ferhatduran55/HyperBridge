@@ -1636,6 +1636,8 @@
     <string name="charging_readings_load_early">%1$s Вт, вимірювання…</string>
     <string name="charging_readings_power_model">Модель енергоспоживання</string>
     <string name="charging_readings_pending">Вимірювання…</string>
+    <string name="charging_readings_voltage_now">%1$s В зараз · виміряно</string>
+    <string name="charging_readings_voltage_anchors">Вивчений діапазон</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Крок %1$d з %2$d</string>
     <string name="battery_setup_capacity_other">Інша ємність</string>

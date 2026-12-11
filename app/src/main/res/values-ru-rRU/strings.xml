@@ -1636,6 +1636,8 @@
     <string name="charging_readings_load_early">%1$s Вт, измерение…</string>
     <string name="charging_readings_power_model">Модель энергопотребления</string>
     <string name="charging_readings_pending">Измерение…</string>
+    <string name="charging_readings_voltage_now">%1$s В сейчас · измерено</string>
+    <string name="charging_readings_voltage_anchors">Изученный диапазон</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Шаг %1$d из %2$d</string>
     <string name="battery_setup_capacity_other">Другая ёмкость</string>

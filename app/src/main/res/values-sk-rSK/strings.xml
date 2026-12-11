@@ -1716,6 +1716,8 @@
     <string name="charging_readings_load_early">%1$s W, meranie…</string>
     <string name="charging_readings_power_model">Energetický model</string>
     <string name="charging_readings_pending">Meranie…</string>
+    <string name="charging_readings_voltage_now">%1$s V práve teraz · namerané</string>
+    <string name="charging_readings_voltage_anchors">Naučený rozsah</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Krok %1$d z %2$d</string>
     <string name="battery_setup_capacity_other">Iná kapacita</string>

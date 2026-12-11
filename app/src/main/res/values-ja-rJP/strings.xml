@@ -571,6 +571,8 @@
     <string name="charging_readings_load_early">%1$s W（測定中…）</string>
     <string name="charging_readings_power_model">電力モデル</string>
     <string name="charging_readings_pending">測定中…</string>
+    <string name="charging_readings_voltage_now">現在 %1$s V · 実測</string>
+    <string name="charging_readings_voltage_anchors">学習した範囲</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">%2$d 中 %1$d 番目</string>
     <string name="battery_setup_capacity_other">その他の容量</string>

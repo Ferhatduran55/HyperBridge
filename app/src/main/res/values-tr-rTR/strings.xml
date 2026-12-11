@@ -1838,9 +1838,9 @@
     <string name="design_share_include_placeholders_desc">Yapılandırılmış yer tutucu metinleri, medyayı ve görselleri dışa aktarılan pakete dahil edin</string>
     <string name="charging_calibration">Pil kalibrasyonu</string>
     <string name="charging_calibration_desc">Pilinizin gerçekte nasıl şarj olduğunu (her seviyedeki gerçek akım ve boşalma hızı) öğrenir ve genel Xiaomi şarj tablosunun yerine bu ölçümleri kullanır.</string>
-    <string name="charging_calibration_progress">Kalibre edildi: şarj eğrisinin %%%1$d kadarı</string>
-    <string name="charging_calibration_confidence">Güven: %%%1$d</string>
-    <string name="charging_calibration_charged_range">Gözlenen aralık %%%1$d → %%%2$d</string>
+    <string name="charging_calibration_progress">Kalibre edildi: şarj eğrisinin %%1$d kadarı</string>
+    <string name="charging_calibration_confidence">Güven: %%1$d</string>
+    <string name="charging_calibration_charged_range">Gözlenen aralık %%1$d → %%2$d</string>
     <string name="charging_calibration_charger">Şarj cihazı: %1$s</string>
     <string name="charging_calibration_rates">Ölçülen şarj akımı %1$d mA</string>
     <string name="charging_calibration_discharge">Ölçülen tüketim %1$d mA</string>
@@ -1849,7 +1849,7 @@
     <string name="charging_calibration_reset">Kalibrasyonu sıfırla</string>
     <string name="charging_calibration_reset_desc">Öğrenilen eğriyi unutup baştan başlayın. Pil değişiminden sonra önerilir.</string>
     <string name="charging_calibration_reset_done">Kalibrasyon verileri temizlendi</string>
-    <string name="charging_calibration_accuracy">Tipik doğruluk: ±%%%1$s</string>
+    <string name="charging_calibration_accuracy">Tipik doğruluk: ±%%1$s</string>
     <string name="charging_calibration_reset_confirm">Sıfırla</string>
     <string name="charging_plan">Güncelleme planı</string>
     <string name="charging_plan_desc">Adanın pili ne sıklıkla yeniden okuduğu. Varsayılan hiçbir ek iş yapmaz, yalnızca HyperOS bildirimlerine tepki verir.</string>
@@ -1879,6 +1879,8 @@
     <string name="charging_readings_load_early">%1$s W, ölçülüyor…</string>
     <string name="charging_readings_power_model">Güç modeli</string>
     <string name="charging_readings_pending">Ölçülüyor…</string>
+    <string name="charging_readings_voltage_now">Şu anda %1$s V · ölçüldü</string>
+    <string name="charging_readings_voltage_anchors">Öğrenilen aralık</string>
     <string name="battery_setup_title">Pil kurulumu</string>
     <string name="battery_setup_step">Adım %1$d / %2$d</string>
     <string name="battery_setup_capacity_other">Diğer kapasite</string>

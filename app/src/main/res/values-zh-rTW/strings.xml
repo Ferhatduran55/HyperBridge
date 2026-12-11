@@ -1875,6 +1875,8 @@
     <string name="charging_readings_load_early">%1$s W，测量中…</string>
     <string name="charging_readings_power_model">功耗模型</string>
     <string name="charging_readings_pending">测量中…</string>
+    <string name="charging_readings_voltage_now">目前 %1$s V · 實測</string>
+    <string name="charging_readings_voltage_anchors">已學習的區間</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">第 %1$d 步，共 %2$d 步</string>
     <string name="battery_setup_capacity_other">其他容量</string>

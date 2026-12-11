@@ -1879,6 +1879,8 @@
     <string name="charging_readings_load_early">%1$s W, misurazione…</string>
     <string name="charging_readings_power_model">Modello energetico</string>
     <string name="charging_readings_pending">Misurazione…</string>
+    <string name="charging_readings_voltage_now">%1$s V in questo momento · misurato</string>
+    <string name="charging_readings_voltage_anchors">Intervallo appreso</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">Passo %1$d di %2$d</string>
     <string name="battery_setup_capacity_other">Altra capacità</string>

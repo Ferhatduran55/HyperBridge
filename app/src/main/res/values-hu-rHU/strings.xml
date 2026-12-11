@@ -1879,6 +1879,8 @@
     <string name="charging_readings_load_early">%1$s W, mérés…</string>
     <string name="charging_readings_power_model">Energiamodell</string>
     <string name="charging_readings_pending">Mérés…</string>
+    <string name="charging_readings_voltage_now">%1$s V éppen most · mért</string>
+    <string name="charging_readings_voltage_anchors">Tanult tartomány</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">%1$d. lépés / %2$d</string>
     <string name="battery_setup_capacity_other">Egyéb kapacitás</string>

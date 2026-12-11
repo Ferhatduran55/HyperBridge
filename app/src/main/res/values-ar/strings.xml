@@ -674,6 +674,8 @@ Hyper Bridge</string>
     <string name="charging_readings_load_early">%1$s واط، جارٍ القياس…</string>
     <string name="charging_readings_power_model">نموذج الطاقة</string>
     <string name="charging_readings_pending">جارٍ القياس…</string>
+    <string name="charging_readings_voltage_now">%1$s فولت الآن · مقيس</string>
+    <string name="charging_readings_voltage_anchors">النطاق المتعلَّم</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">الخطوة %1$d من %2$d</string>
     <string name="battery_setup_capacity_other">سعة أخرى</string>

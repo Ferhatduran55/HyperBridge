@@ -702,6 +702,8 @@
     <string name="charging_readings_load_early">%1$s W၊ တိုင်းတာနေသည်…</string>
     <string name="charging_readings_power_model">ပါဝါပုံစံ</string>
     <string name="charging_readings_pending">တိုင်းတာနေသည်…</string>
+    <string name="charging_readings_voltage_now">ယခု %1$s V · တိုင်းတာပြီး</string>
+    <string name="charging_readings_voltage_anchors">သင်ယူထားသော အပိုင်းအခြား</string>
     <string name="battery_setup_title">Battery setup</string>
     <string name="battery_setup_step">အဆင့် %1$d / %2$d</string>
     <string name="battery_setup_capacity_other">အခြားစွမ်းရည်</string>

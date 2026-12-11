@@ -906,6 +906,8 @@
     <string name="charging_readings_hidden">Not published</string>
     <string name="charging_readings_voltage">Measured voltage</string>
     <string name="charging_readings_voltage_value">%1$s V empty · %2$s V full</string>
+    <string name="charging_readings_voltage_now">%1$s V right now · measured</string>
+    <string name="charging_readings_voltage_anchors">Learned range</string>
     <string name="charging_readings_charging_peak">On the charger</string>
     <string name="charging_readings_charging_value">%1$s V, settles %2$s V lower</string>
     <string name="charging_readings_load">Phone draw while charging</string>

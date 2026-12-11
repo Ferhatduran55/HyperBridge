@@ -230,4 +230,84 @@ class BatteryPercentEstimatorTest {
         val after = estimator.update(sampleAt(10_000, 80, 100.0))!!.percent
         assertTrue("jumped too far: $after", after <= 80.3)
     }
+
+    /**
+     * Drives the estimator the way a real fast charge does: 2 A into a 5 Ah pack is 2.4 %/min, so
+     * the estimate walks all ten tenths of one percent in about twenty-five seconds, and only then
+     * does Android's integer move.
+     */
+    private fun minutesOfCharging(
+        estimator: BatteryPercentEstimator,
+        raw: Int,
+        fromMs: Long,
+        count: Int,
+        currentMa: Double = 2_000.0,
+        stepMs: Long = 5_000L
+    ): Pair<List<Double>, Long> {
+        val seen = mutableListOf<Double>()
+        var t = fromMs
+        repeat(count) {
+            seen += estimator.update(sampleAt(t, raw, currentMa))!!.percent
+            t += stepMs
+        }
+        return seen to t
+    }
+
+    @Test
+    fun `a whole percent step does not jump to point nine`() {
+        // The report: 23.6 -> 23.9 -> (long pause) -> 24.9, skipping 24.0, then the same on every
+        // later step. The estimator had climbed to the top of the 23 window, and the fraction was
+        // carried across the jump, landing straight on 24.9 with nowhere left to climb.
+        val estimator = BatteryPercentEstimator()
+        var t = 0L
+        val seen = mutableListOf<Double>()
+        for (raw in 23..26) {
+            val (values, next) = minutesOfCharging(estimator, raw, t, 30)
+            seen += values
+            t = next
+        }
+        // The estimate does reach the top of its window before the integer moves ...
+        assertTrue("never approached the top: ${seen.max()}", seen.any { it > 23.5 })
+        // ... but crossing into 24 must land near 24.0, not at 24.9.
+        for (raw in 24..26) {
+            val first = seen.first { it >= raw }
+            assertTrue("entered $raw at $first", first < raw + 0.4)
+        }
+    }
+
+    @Test
+    fun `the tenths advance one at a time inside a whole percent`() {
+        val estimator = BatteryPercentEstimator()
+        var t = 0L
+        val seen = mutableListOf<Pair<Int, Double>>()
+        for (raw in 23..26) {
+            val (values, next) = minutesOfCharging(estimator, raw, t, 30)
+            values.forEach { seen += raw to it }
+            t = next
+        }
+        // Within one whole percent the display must not skip a tenth: that is the `23.9 -> 24.9`
+        // the user saw. Between two integers a step over a point is the system reading moving.
+        seen.zipWithNext().forEach { (a, b) ->
+            if (a.first == b.first) {
+                assertTrue("skipped a tenth: ${a.second} -> ${b.second}", b.second - a.second <= 0.100_1 + 1e-9)
+            } else {
+                assertTrue("leapt ${a.second} -> ${b.second}", b.second - a.second <= 1.000_1 + 1e-9)
+            }
+        }
+    }
+
+    @Test
+    fun `a multi point jump re-anchors instead of stacking fractions`() {
+        // Fast charging can skip whole points between two broadcasts. The estimate must land just
+        // inside the new percent, not inherit the fraction it had inside the old one.
+        val estimator = BatteryPercentEstimator()
+        estimator.update(sampleAt(0, 40, 2_000.0))
+        var t = 0L
+        repeat(30) {
+            t += 5_000
+            estimator.update(sampleAt(t, 40, 2_000.0))
+        }
+        val jumped = estimator.update(sampleAt(t + 5_000, 43, 2_000.0))!!.percent
+        assertTrue("jumped to $jumped", jumped in 43.0..43.4)
+    }
 }
