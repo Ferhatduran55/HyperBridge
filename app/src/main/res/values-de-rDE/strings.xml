@@ -1702,8 +1702,11 @@
     <string name="charging_speed_mode_title">Anzeige der Ladeleistung</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Prozent mit Nachkommastelle</string>
-    <string name="charging_island_decimal_percent_desc">Zeigt den geschätzten Akkustand als 72,4% statt 72%. Der Wert wird aus dem Akku-Zähler und der CC/CV-Kurve des Ladegeräts zusammengeführt und bewegt sich dadurch fließend zwischen den ganzen Zahlen, die Android meldet.</string>
+    <string name="charging_island_decimal_percent">Nachkommastellen des Prozentsatzes</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Zeigt den geschätzten Akkustand als 12,3% oder 12,34% statt 12%. Dezimalmodi behalten ihren Nachkommateil immer sichtbar; die ganze Zahl des Systems bleibt die Basis.</string>
+    <string name="charging_decimal_integer" formatted="false">Ganze Zahl (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">Eine Nachkommastelle (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">Zwei Nachkommastellen (12,34%)</string>
     <string name="charging_island_stats">Akkustatistik</string>
     <string name="charging_island_stats_desc">Zeichnet Lade- und Entladevorgänge auf und zeigt, wie viel Energie das Gerät aufnimmt und verbraucht.</string>
     <string name="charging_plan_adaptive">An Last anpassen</string>

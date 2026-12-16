@@ -7,6 +7,7 @@ import com.d4viddf.hyperbridge.integration.xiaomi.HyperIslandProtocolOptions
 import com.d4viddf.hyperbridge.integration.xiaomi.buildJsonParam
 import com.d4viddf.hyperbridge.models.ChargingDesignConfig
 import com.d4viddf.hyperbridge.models.ChargingLeftDesign
+import com.d4viddf.hyperbridge.models.ChargingPercentPrecision
 import com.d4viddf.hyperbridge.models.ChargingRightDesign
 import com.d4viddf.hyperbridge.models.HyperIslandData
 import com.d4viddf.hyperbridge.models.IslandConfig
@@ -34,44 +35,50 @@ class ChargingTranslator(
         }
     )
 
-    fun content(state: ChargingState, decimalPercent: Boolean = true): String = listOfNotNull(
-        percentText(state, decimalPercent),
+    fun content(
+        state: ChargingState,
+        precision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
+    ): String = listOfNotNull(
+        percentText(state, precision),
         state.watts?.let { context.getString(R.string.charging_island_watts, it) },
         state.minutesToFull?.let { context.getString(R.string.charging_island_full_in, formatMinutes(it)) }
     ).joinToString(" · ")
 
     /**
-     * `"72,4%"` while a trustworthy one-decimal estimate exists, `"72%"` otherwise. The island
-     * never shows the fraction for a value it does not believe (confidence gate in
-     * [ChargingState.hasPrecisePercent]) — a wrong decimal is worse than a right integer.
+     * Percentage text in the selected display mode: `"12%"` for the system's whole number,
+     * `"12,3%"` or `"12,34%"` for the estimated value. A decimal mode always emits its decimal
+     * part — it never drops back to a bare integer — so the fraction stays visible whenever it
+     * has been enabled in settings.
      */
-    fun percentText(state: ChargingState, decimalPercent: Boolean = true): String =
-        if (decimalPercent && state.hasPrecisePercent) {
-            context.getString(
-                R.string.charging_island_percentage_decimal,
-                BatteryFormat.percentOneDecimal(state.precisePercent)
-            )
-        } else {
-            context.getString(R.string.charging_island_percentage, state.percent)
-        }
+    fun percentText(
+        state: ChargingState,
+        precision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
+    ): String = if (precision == ChargingPercentPrecision.INTEGER) {
+        context.getString(R.string.charging_island_percentage, state.percent)
+    } else {
+        context.getString(
+            R.string.charging_island_percentage_decimal,
+            BatteryFormat.percentNumber(state.precisePercent, precision)
+        )
+    }
 
     internal fun leftText(
         state: ChargingState,
         left: ChargingLeftDesign,
-        decimalPercent: Boolean = true
+        precision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
     ): String = when (left) {
         ChargingLeftDesign.CHARGING_SPEED -> state.watts?.let { context.getString(R.string.charging_island_watts, it) }.orEmpty()
         ChargingLeftDesign.REMAINING_TIME -> state.minutesToFull?.let { formatMinutes(it) }.orEmpty()
-        ChargingLeftDesign.BATTERY_PERCENTAGE -> percentText(state, decimalPercent)
+        ChargingLeftDesign.BATTERY_PERCENTAGE -> percentText(state, precision)
         ChargingLeftDesign.ICON_ONLY -> ""
     }
 
     internal fun rightText(
         state: ChargingState,
         right: ChargingRightDesign,
-        decimalPercent: Boolean = true
+        precision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
     ): String? = when (right) {
-        ChargingRightDesign.BATTERY_PERCENTAGE -> percentText(state, decimalPercent)
+        ChargingRightDesign.BATTERY_PERCENTAGE -> percentText(state, precision)
         ChargingRightDesign.CHARGING_SPEED -> state.watts?.let { context.getString(R.string.charging_island_watts, it) }
         ChargingRightDesign.REMAINING_TIME -> state.minutesToFull?.let { formatMinutes(it) }
         ChargingRightDesign.PROGRESS_CIRCLE, ChargingRightDesign.NONE -> null
@@ -105,10 +112,10 @@ class ChargingTranslator(
         builder.addPicture(getColoredPicture(PIC_BOLT, R.drawable.ic_charging_bolt, "#FFFFFF"))
         builder.addPicture(getColoredPicture(PIC_BADGE_BLANK, R.drawable.ic_vpn_app_badge_blank, "#FFFFFF"))
 
-        val decimalPercent = design.decimalPercent
+        val precision = design.percentPrecision
         builder.setChatInfo(
             title = title,
-            content = content(state, decimalPercent),
+            content = content(state, precision),
             pictureKey = PIC_BOLT,
             appPkg = PIC_BADGE_BLANK
         )
@@ -117,11 +124,11 @@ class ChargingTranslator(
             builder.setProgressBar(progressPercent, color)
         }
 
-        val compactLeftText = leftText(state, design.left, decimalPercent)
+        val compactLeftText = leftText(state, design.left, precision)
         if (design.right == ChargingRightDesign.PROGRESS_CIRCLE) {
             builder.setBigIslandProgressCircle(PIC_BOLT, compactLeftText, progressPercent, color, true)
         } else {
-            val rightInfo = rightText(state, design.right, decimalPercent)?.let { text ->
+            val rightInfo = rightText(state, design.right, precision)?.let { text ->
                 ImageTextInfoRight(
                     type = 2,
                     textInfo = TextInfo(title = text, content = "")

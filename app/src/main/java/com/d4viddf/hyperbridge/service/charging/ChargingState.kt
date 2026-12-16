@@ -16,14 +16,14 @@ data class ChargingState(
     val watts: Int?,
     val minutesToFull: Int?,
     /**
-     * One-decimal estimate of the state of charge. [percent] stays the integer Android reports
-     * (what SystemUI and the progress rings use); this is the value the island text shows when
-     * `ChargingDesignConfig.decimalPercent` is on. Falls back to [percent] when unknown.
+     * Estimated state of charge (two decimals kept). [percent] stays the integer Android reports
+     * (what SystemUI and the progress rings use); this is the value the island text shows in its
+     * decimal modes (`ChargingDesignConfig.percentPrecision`). Always inside `[percent, percent+1]`.
      */
     val precisePercent: Double = percent.toDouble(),
     /** Where [precisePercent] came from; see `BatteryPercentEstimator.SOURCE_*`. */
     val percentSource: String = "",
-    /** 0..1 trust in [precisePercent]; used to decide whether to show a decimal at all. */
+    /** 0..1 trust in [precisePercent]; shown as metadata, never used to hide the decimals. */
     val percentConfidence: Double = 0.0,
     /** Live rate in %/min, signed: positive while charging. 0 when unknown. */
     val percentPerMinute: Double = 0.0,
@@ -40,7 +40,11 @@ data class ChargingState(
      */
     val progressPercent: Int get() = precisePercent.coerceIn(0.0, 100.0).toInt().coerceIn(0, 100)
 
-    /** True when the decimal estimate is trustworthy enough to display instead of [percent]. */
+    /**
+     * True when the estimate's confidence clears the trust threshold. Kept as diagnostics only:
+     * the decimal display modes show [precisePercent] regardless, because a decimal switched on in
+     * settings must always stay visible.
+     */
     val hasPrecisePercent: Boolean get() = percentConfidence >= 0.35
 }
 
@@ -71,7 +75,7 @@ object ChargingStateResolver {
     private const val MIN_SHOWN_WATTS = 1.0
     private const val MAX_PLAUSIBLE_CHARGE_TIME_MS = 10 * 3_600_000L
 
-    /** Below this confidence the fused reading is treated as noise and the whole number is shown. */
+    /** Below this confidence the reading is flagged as low trust in diagnostics metadata only. */
     private const val MIN_DISPLAYED_CONFIDENCE = 0.35
 
     /** Below this net current the charger is no longer winning: the phone is running off the pack. */
@@ -93,7 +97,7 @@ object ChargingStateResolver {
         chargeCounterMicroampHours: Int = 0,
         designCapacityMah: Int = 0,
         speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
-        /** Fused one-decimal reading from [BatteryPercentEstimator], when one is available. */
+        /** Fused fractional reading from [BatteryPercentEstimator], when one is available. */
         precise: PreciseBatteryReading? = null
     ): ChargingState? {
         if (plugged == 0) return null
@@ -145,8 +149,11 @@ object ChargingStateResolver {
             )
         } else -1L
         val trusted = precise?.takeIf { it.confidence >= MIN_DISPLAYED_CONFIDENCE }
-        // Never let a fused value disagree with the system reading by more than one point.
-        val precisePercent = trusted?.percent
+        // The estimator already slides inside the one-percent window, so its fraction is safe to
+        // show even when confidence is low: a decimal mode selected in settings must never fall
+        // back to a bare whole number. Never let a fused value disagree with the system reading by
+        // more than one point.
+        val precisePercent = precise?.percent
             ?.coerceIn(percent.toDouble(), (percent + 1).coerceAtMost(100).toDouble())
             ?: percent.toDouble()
         return ChargingState(

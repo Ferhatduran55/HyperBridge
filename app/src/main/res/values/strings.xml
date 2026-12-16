@@ -864,8 +864,11 @@
     <string name="charging_island_expanded_progress_desc">Show a battery progress bar when the charging island is expanded.</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">One-decimal percentage</string>
-    <string name="charging_island_decimal_percent_desc" formatted="false">Show the estimated battery level as 72,4% instead of 72%. The value is fused from the battery gauge counter and the charger\'s CC/CV curve, so it moves smoothly between the whole numbers Android reports.</string>
+    <string name="charging_island_decimal_percent">Percentage decimals</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Show the estimated battery level as 12,3% or 12,34% instead of 12%. A decimal mode always keeps its decimal part visible; the system\'s whole number stays the base.</string>
+    <string name="charging_decimal_integer" formatted="false">Whole number (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">One decimal (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">Two decimals (12,34%)</string>
     <string name="charging_island_stats">Battery statistics</string>
     <string name="charging_island_stats_desc">Record charge and discharge sessions to show how much energy the phone takes in and consumes.</string>
     <string name="charging_calibration">Battery calibration</string>

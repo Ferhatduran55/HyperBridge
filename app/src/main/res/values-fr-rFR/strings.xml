@@ -1928,8 +1928,11 @@
     <string name="battery_setup_health">Santé de la batterie</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Pourcentage à une décimale</string>
-    <string name="charging_island_decimal_percent_desc">Affiche le niveau estimé de la batterie sous la forme 72,4 % au lieu de 72 %. La valeur est fusionnée à partir du compteur de la batterie et de la courbe CC/CV du chargeur, elle évolue donc en douceur entre les nombres entiers rapportés par Android.</string>
+    <string name="charging_island_decimal_percent">Décimales du pourcentage</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Affiche le niveau estimé de la batterie sous la forme 12,3 % ou 12,34 % au lieu de 12 %. Les modes décimaux gardent toujours leur partie décimale visible ; le nombre entier du système reste la base.</string>
+    <string name="charging_decimal_integer" formatted="false">Nombre entier (12 %)</string>
+    <string name="charging_decimal_one_place" formatted="false">Une décimale (12,3 %)</string>
+    <string name="charging_decimal_two_places" formatted="false">Deux décimales (12,34 %)</string>
     <string name="charging_island_stats">Statistiques de batterie</string>
     <string name="charging_island_stats_desc">Enregistre les charges et les décharges pour montrer l\'énergie que le téléphone absorbe et consomme.</string>
     <string name="charging_plan_adaptive">S\'adapter à la charge</string>

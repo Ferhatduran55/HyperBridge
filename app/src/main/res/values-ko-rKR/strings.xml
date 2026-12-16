@@ -1924,8 +1924,11 @@
     <string name="battery_setup_health">배터리 상태</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">소수점 첫째 자리까지</string>
-    <string name="charging_island_decimal_percent_desc">추정 배터리 잔량을 72% 대신 72.4%로 표시합니다. 값은 배터리 카운터와 충전기의 CC/CV 곡선을 융합한 것으로, Android가 보고하는 정수 사이를 부드럽게 움직입니다.</string>
+    <string name="charging_island_decimal_percent">백분율 소수 자릿수</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">추정 배터리 잔량을 12% 대신 12.3% 또는 12.34%로 표시합니다. 소수 모드는 소수 부분을 항상 표시하며 시스템이 보고하는 정수가 기준입니다.</string>
+    <string name="charging_decimal_integer" formatted="false">정수 (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">소수점 한 자리 (12.3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">소수점 두 자리 (12.34%)</string>
     <string name="charging_island_stats">배터리 통계</string>
     <string name="charging_island_stats_desc">충전 및 방전 세션을 기록해 휴대폰이 받아들이고 소비하는 에너지를 보여줍니다.</string>
     <string name="charging_plan_adaptive">부하에 맞춤</string>

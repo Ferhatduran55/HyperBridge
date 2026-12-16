@@ -40,13 +40,13 @@ class BatteryPercentEstimatorTest {
     }
 
     @Test
-    fun `coulomb counter yields a one decimal value inside the whole percent`() {
+    fun `coulomb counter yields a two decimal value inside the whole percent`() {
         val estimator = BatteryPercentEstimator()
         estimator.update(sample(0, 57, counterUah = 2_850_000))
         // 2850 mAh of 5000 mAh = 57.0%; 2887 mAh = 57.74%
         val reading = estimator.update(sample(5_000, 57, counterUah = 2_887_000))!!
         assertEquals(BatteryPercentEstimator.SOURCE_COULOMB, reading.source)
-        assertEquals(57.7, reading.percent, 1e-9)
+        assertEquals(57.74, reading.percent, 1e-9)
         assertTrue(reading.confidence > 0.5)
     }
 
@@ -78,16 +78,16 @@ class BatteryPercentEstimatorTest {
         estimator.update(sample(0, 30, currentMa = 4_000.0, counterUah = null))
         val reading = estimator.update(sample(30_000, 30, currentMa = 4_000.0, counterUah = null))!!
         assertEquals(BatteryPercentEstimator.SOURCE_CURRENT, reading.source)
-        assertEquals(30.6, reading.percent, 0.06)
+        assertEquals(30.66, reading.percent, 0.01)
     }
 
     @Test
-    fun `the estimate is always truncated to one decimal`() {
+    fun `the estimate is always truncated to two decimals`() {
         val estimator = BatteryPercentEstimator()
         estimator.update(sample(0, 30, counterUah = 1_500_000))
         val reading = estimator.update(sample(10_000, 30, counterUah = 1_517_000))!!
-        // 1517/5000 = 30.34% -> 30.3, never 30.4
-        assertEquals(30.3, reading.percent, 1e-9)
+        // 1517/5000 = 30.34% -> kept to the hundredth so the two-decimal mode has digits to show
+        assertEquals(30.34, reading.percent, 1e-9)
         assertEquals("30.3", reading.formatted(java.util.Locale.US))
     }
 

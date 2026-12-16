@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import com.d4viddf.hyperbridge.R
 import com.d4viddf.hyperbridge.data.AppPreferences
 import com.d4viddf.hyperbridge.models.ChargingLeftDesign
+import com.d4viddf.hyperbridge.models.ChargingPercentPrecision
 import com.d4viddf.hyperbridge.models.ChargingRightDesign
 import com.d4viddf.hyperbridge.models.ChargingSpeedMode
 import com.d4viddf.hyperbridge.service.charging.CalibrationProgress
@@ -111,8 +112,8 @@ fun ChargingSettingsScreen(
     val showOnLockscreen by preferences.chargingIslandLockscreenFlow.collectAsState(
         initial = false
     )
-    val decimalPercent by preferences.chargingDecimalPercentFlow.collectAsState(
-        initial = true
+    val percentPrecision by preferences.chargingPercentPrecisionFlow.collectAsState(
+        initial = ChargingPercentPrecision.DEFAULT
     )
     val statsEnabled by preferences.chargingStatsEnabledFlow.collectAsState(
         initial = true
@@ -159,7 +160,7 @@ fun ChargingSettingsScreen(
         speedMode = speedMode,
         showExpandedProgressBar = showExpandedProgressBar,
         showOnLockscreen = showOnLockscreen,
-        decimalPercent = decimalPercent,
+        percentPrecision = percentPrecision,
         statsEnabled = statsEnabled,
         calibrationEnabled = calibrationEnabled,
         calibration = calibration,
@@ -184,7 +185,7 @@ fun ChargingSettingsScreen(
                 ).show()
             }
         },
-        onDecimalPercentChange = { scope.launch { preferences.setChargingDecimalPercent(it) } },
+        onPercentPrecisionChange = { scope.launch { preferences.setChargingPercentPrecision(it) } },
         onStatsEnabledChange = { scope.launch { preferences.setChargingStatsEnabled(it) } },
         onOpenStatistics = onOpenStatistics,
         onLeftDesignChange = { scope.launch { preferences.setChargingLeftDesign(it) } },
@@ -230,7 +231,7 @@ fun ChargingSettingsContent(
     speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
     showExpandedProgressBar: Boolean = true,
     showOnLockscreen: Boolean,
-    decimalPercent: Boolean = true,
+    percentPrecision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT,
     statsEnabled: Boolean = true,
     calibrationEnabled: Boolean = true,
     calibration: CalibrationProgress = CalibrationProgress.EMPTY,
@@ -242,7 +243,7 @@ fun ChargingSettingsContent(
     onOpenSetup: () -> Unit = {},
     onCalibrationEnabledChange: (Boolean) -> Unit = {},
     onResetCalibration: () -> Unit = {},
-    onDecimalPercentChange: (Boolean) -> Unit = {},
+    onPercentPrecisionChange: (ChargingPercentPrecision) -> Unit = {},
     onStatsEnabledChange: (Boolean) -> Unit = {},
     onOpenStatistics: () -> Unit = {},
     onLeftDesignChange: (ChargingLeftDesign) -> Unit = {},
@@ -255,6 +256,7 @@ fun ChargingSettingsContent(
     var showLeftSheet by remember { mutableStateOf(false) }
     var showRightSheet by remember { mutableStateOf(false) }
     var showSpeedModeSheet by remember { mutableStateOf(false) }
+    var showPrecisionSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -282,7 +284,7 @@ fun ChargingSettingsContent(
             )
             Spacer(modifier = Modifier.height(16.dp))
 
-            ChargingIslandPreview(left = leftDesign, right = rightDesign, decimalPercent = decimalPercent)
+            ChargingIslandPreview(left = leftDesign, right = rightDesign, percentPrecision = percentPrecision)
 
             Spacer(modifier = Modifier.height(32.dp))
 
@@ -480,14 +482,17 @@ fun ChargingSettingsContent(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // One-decimal percentage
+            // Percentage precision (whole number / one decimal / two decimals)
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
                 shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showPrecisionSheet = true }
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
@@ -496,19 +501,30 @@ fun ChargingSettingsContent(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.width(20.dp))
-                    Column(modifier = Modifier.weight(1f).padding(end = 16.dp)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             stringResource(R.string.charging_island_decimal_percent),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Medium
                         )
+                        Spacer(Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.charging_island_decimal_percent_desc),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = precisionLabel(percentPrecision),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
-                    Switch(checked = decimalPercent, onCheckedChange = onDecimalPercentChange)
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
                 }
             }
 
@@ -665,6 +681,18 @@ fun ChargingSettingsContent(
                 onSpeedModeChange(newMode)
             },
             onDismiss = { showSpeedModeSheet = false }
+        )
+    }
+
+    // Percentage Precision Bottom Sheet
+    if (showPrecisionSheet) {
+        ChargingOptionBottomSheet(
+            title = stringResource(R.string.charging_island_decimal_percent),
+            options = ChargingPercentPrecision.entries,
+            selected = percentPrecision,
+            labelFor = { option -> precisionLabel(option) },
+            onSelect = { onPercentPrecisionChange(it) },
+            onDismiss = { showPrecisionSheet = false }
         )
     }
 }
@@ -1140,11 +1168,19 @@ private fun PerformancePlanCard(
     }
 }
 
+/** Human-readable name of a precision mode, shared by the row, its sheet and the preview. */
+@Composable
+private fun precisionLabel(precision: ChargingPercentPrecision): String = when (precision) {
+    ChargingPercentPrecision.INTEGER -> stringResource(R.string.charging_decimal_integer)
+    ChargingPercentPrecision.ONE_DECIMAL -> stringResource(R.string.charging_decimal_one_place)
+    ChargingPercentPrecision.TWO_DECIMALS -> stringResource(R.string.charging_decimal_two_places)
+}
+
 @Composable
 private fun ChargingIslandPreview(
     left: ChargingLeftDesign,
     right: ChargingRightDesign,
-    decimalPercent: Boolean = true
+    percentPrecision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
@@ -1172,7 +1208,7 @@ private fun ChargingIslandPreview(
                 SymmetricalChargingIslandLayout(
                     left = left,
                     right = right,
-                    decimalPercent = decimalPercent
+                    percentPrecision = percentPrecision
                 )
             }
         }
@@ -1184,12 +1220,16 @@ private fun SymmetricalChargingIslandLayout(
     left: ChargingLeftDesign,
     right: ChargingRightDesign,
     modifier: Modifier = Modifier,
-    decimalPercent: Boolean = true
+    percentPrecision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
 ) {
-    // Mirrors the live island: a one-decimal estimate when the toggle is on, the plain integer
-    // otherwise, so the preview cannot drift away from what the notification will show.
-    val previewPercent = if (decimalPercent) "74,6" else "75"
-    val previewProgress = 0.746f
+    // Mirrors the live island: the whole number in integer mode, one or two decimals otherwise,
+    // so the preview cannot drift away from what the notification will show.
+    val previewPercent = when (percentPrecision) {
+        ChargingPercentPrecision.INTEGER -> "75"
+        ChargingPercentPrecision.ONE_DECIMAL -> "74,6"
+        ChargingPercentPrecision.TWO_DECIMALS -> "74,63"
+    }
+    val previewProgress = 0.7463f
     val horizontalPaddingPx = with(LocalDensity.current) { 16.dp.roundToPx() }
     val cameraGapPx = with(LocalDensity.current) { 10.dp.roundToPx() }
     val minSideWidthPx = with(LocalDensity.current) { 16.dp.roundToPx() }
@@ -1401,7 +1441,7 @@ fun ChargingSettingsPreview() {
             rightDesign = ChargingRightDesign.BATTERY_PERCENTAGE,
             showExpandedProgressBar = true,
             showOnLockscreen = true,
-            decimalPercent = true,
+            percentPrecision = ChargingPercentPrecision.ONE_DECIMAL,
             statsEnabled = true,
             calibrationEnabled = true,
             calibration = CalibrationProgress.EMPTY,
@@ -1426,6 +1466,11 @@ fun ChargingIslandPreviewVariants() {
             ChargingIslandPreview(ChargingLeftDesign.CHARGING_SPEED, ChargingRightDesign.BATTERY_PERCENTAGE)
             ChargingIslandPreview(ChargingLeftDesign.REMAINING_TIME, ChargingRightDesign.PROGRESS_CIRCLE)
             ChargingIslandPreview(ChargingLeftDesign.ICON_ONLY, ChargingRightDesign.CHARGING_SPEED)
+            ChargingIslandPreview(
+                ChargingLeftDesign.BATTERY_PERCENTAGE,
+                ChargingRightDesign.BATTERY_PERCENTAGE,
+                ChargingPercentPrecision.TWO_DECIMALS
+            )
         }
     }
 }

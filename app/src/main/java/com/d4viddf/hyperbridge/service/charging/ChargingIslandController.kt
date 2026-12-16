@@ -73,7 +73,7 @@ class ChargingIslandController(
     /** Platform power-model constants, read once; they are static for the life of the process. */
     private val powerProfileConstants: List<Pair<String, Int>> by lazy { readPowerProfileConstants(context) }
 
-    /** Fuses the coarse system percentage with the gauge counter into a one-decimal value. */
+    /** Fuses the coarse system percentage with the gauge counter into a fractional value. */
     private val estimator = BatteryPercentEstimator()
     private val statsRepository: BatteryStatsRepository by lazy {
         BatteryStatsRepository(AppDatabase.getDatabase(context).batteryStatsDao())
@@ -662,7 +662,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state, design.decimalPercent))
+            .setContentText(translator.content(state, design.percentPrecision))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setDefaults(0)
@@ -709,7 +709,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state, design.decimalPercent))
+            .setContentText(translator.content(state, design.percentPrecision))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

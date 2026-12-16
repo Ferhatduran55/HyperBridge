@@ -132,6 +132,21 @@ class BatteryStatsTest {
     }
 
     @Test
+    fun `percent number shows the requested number of decimals`() {
+        val us = java.util.Locale.US
+        assertEquals("12", BatteryFormat.percentNumber(12.34, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER, us))
+        assertEquals("12.3", BatteryFormat.percentNumber(12.34, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL, us))
+        assertEquals("12.34", BatteryFormat.percentNumber(12.34, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS, us))
+        // A decimal mode always keeps its decimals visible, even when the estimate is whole.
+        assertEquals("12.0", BatteryFormat.percentNumber(12.0, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL, us))
+        assertEquals("12.00", BatteryFormat.percentNumber(12.0, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS, us))
+        // Cut, never round: the display cannot claim a digit the pack has not reached.
+        assertEquals("12.3", BatteryFormat.percentNumber(12.39, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL, us))
+        // Locale-aware decimal separator (the Turkish convention used in the UI copy).
+        assertEquals("12,34", BatteryFormat.percentNumber(12.34, com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS, java.util.Locale.forLanguageTag("tr-TR")))
+    }
+
+    @Test
     fun `duration splitting is used by the ui formatter`() {
         assertEquals(2L to 5L, BatteryFormat.splitDuration(2 * 3_600_000L + 5 * 60_000L + 30_000L))
         assertEquals(0L to 0L, BatteryFormat.splitDuration(-1L))

@@ -1710,8 +1710,11 @@
     <string name="charging_speed_mode_title">Отображение мощности зарядки</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Процент с десятой</string>
-    <string name="charging_island_decimal_percent_desc">Показывает оценку заряда как 72,4% вместо 72%. Значение объединяет счётчик аккумулятора и CC/CV-кривую зарядного устройства, поэтому оно плавно движется между целыми числами, которые сообщает Android.</string>
+    <string name="charging_island_decimal_percent">Десятичные знаки процента</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Показывает оценку заряда как 12,3% или 12,34% вместо 12%. Десятичные режимы всегда сохраняют видимой дробную часть; целое число системы остаётся основой.</string>
+    <string name="charging_decimal_integer" formatted="false">Целое число (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">Один знак после запятой (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">Два знака после запятой (12,34%)</string>
     <string name="charging_island_stats">Статистика аккумулятора</string>
     <string name="charging_island_stats_desc">Записывает зарядки и разрядки, чтобы показать, сколько энергии телефон получает и расходует.</string>
     <string name="charging_plan_adaptive">Подстраиваться под нагрузку</string>

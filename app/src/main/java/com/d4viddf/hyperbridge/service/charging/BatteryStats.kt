@@ -1,5 +1,6 @@
 package com.d4viddf.hyperbridge.service.charging
 
+import com.d4viddf.hyperbridge.models.ChargingPercentPrecision
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -19,7 +20,7 @@ data class BatterySession(
     val endedAtMs: Long,
     val startPercent: Double,
     val endPercent: Double,
-    /** Highest one-decimal value seen during the session. */
+    /** Highest fractional value seen during the session. */
     val peakPercent: Double,
     val source: ChargingSource?,
     val peakWatts: Int?,
@@ -266,6 +267,28 @@ class LiveSessionTracker(
 
 /** Formatting helpers shared by the charging island and the statistics screen. */
 object BatteryFormat {
+
+    /**
+     * Battery percentage formatted with [precision] decimal places, cut rather than rounded so a
+     * digit is only shown once the estimate has genuinely reached it — the same rule the
+     * estimator uses. A decimal precision always emits its decimals (`12,0`, `12,30`), never a
+     * bare whole number, so the decimal part stays visible while the estimate settles.
+     */
+    fun percentNumber(
+        value: Double,
+        precision: ChargingPercentPrecision,
+        locale: Locale = Locale.getDefault()
+    ): String {
+        val clamped = value.coerceIn(0.0, 100.0)
+        val decimals = precision.decimals
+        if (decimals == 0) return clamped.toInt().toString()
+        val factor = when (decimals) {
+            1 -> 10.0
+            else -> 100.0
+        }
+        val cut = kotlin.math.floor(clamped * factor + 0.000_1) / factor
+        return String.format(locale, "%.${decimals}f", cut)
+    }
 
     fun percentOneDecimal(value: Double, locale: Locale = Locale.getDefault()): String =
         String.format(locale, "%.1f", value.coerceIn(0.0, 100.0))

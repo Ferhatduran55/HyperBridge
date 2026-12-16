@@ -33,8 +33,8 @@ data class BatterySample(
 enum class BatteryDirection { CHARGING, DISCHARGING }
 
 /**
- * Result of [BatteryPercentEstimator]: a one-decimal percentage plus how much the estimator
- * trusts it, so callers can degrade gracefully instead of showing a wild number.
+ * Result of [BatteryPercentEstimator]: a percentage kept to two decimals plus how much the
+ * estimator trusts it, so callers can show one or two decimals as configured.
  */
 data class PreciseBatteryReading(
     val percent: Double,
@@ -68,8 +68,8 @@ data class PreciseBatteryReading(
 }
 
 /**
- * Turns the coarse, whole-number battery readings HyperOS hands out into a one-decimal
- * percentage that follows the real pack state.
+ * Turns the coarse, whole-number battery readings HyperOS hands out into a fractional
+ * percentage (two decimals kept) that follows the real pack state.
  *
  * Three independent signals are fused, in order of trust:
  *
@@ -320,13 +320,15 @@ class BatteryPercentEstimator {
     }
 
     /**
-     * Cut, never round: a tenth is only shown once it is genuinely reached, so the readout can
-     * never claim a level the pack has not got to yet. The epsilon absorbs binary floating point
-     * (`92.05 * 10` is `920.4999…`), which would otherwise lose a tenth on exact boundaries.
+     * Cut, never round: a digit is only shown once it is genuinely reached, so the readout can
+     * never claim a level the pack has not got to yet. Two decimals are kept so the two-decimal
+     * display mode has real hundredths to show instead of a trailing zero. The epsilon absorbs
+     * binary floating point (`92.05 * 100` is `9204.9999…`), which would otherwise lose a digit
+     * on exact boundaries.
      */
-    private fun truncateToTenth(value: Double): Double {
+    private fun truncateToHundredth(value: Double): Double {
         val clamped = value.coerceIn(0.0, 100.0)
-        return floor(clamped * 10.0 + 0.000_1) / 10.0
+        return floor(clamped * 100.0 + 0.000_1) / 100.0
     }
 
     private fun integrate(previousUah: Int, currentUah: Int): Double? {
@@ -403,7 +405,7 @@ class BatteryPercentEstimator {
         confidence: Double,
         direction: BatteryDirection
     ) = PreciseBatteryReading(
-        percent = truncateToTenth(percent),
+        percent = truncateToHundredth(percent),
         rawPercent = raw,
         source = source,
         confidence = confidence,
