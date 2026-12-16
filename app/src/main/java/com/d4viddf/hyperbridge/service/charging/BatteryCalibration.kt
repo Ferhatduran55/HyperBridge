@@ -256,9 +256,10 @@ class ChargeProfileLearner(
         private set
 
     /**
-     * Power the phone itself uses while charging, measured as the difference between what the
-     * charger supplies and what the pack receives. Only meaningful with a cable connected, which
-     * is the only state this feature ever reasons about.
+     * Legacy phone-draw model, no longer fed by [onSample]: `POWER_MAX − measured pack power` is
+     * mostly unused charger headroom (and taper), not the phone's own consumption, so feeding it
+     * produced an absurd draw that was then subtracted from the measured watts. Kept for type
+     * compatibility with the diagnostics and usage analysis; it stays at [ChargingLoadModel.DEFAULT].
      */
     @Volatile
     var loadModel: ChargingLoadModel = ChargingLoadModel.DEFAULT
@@ -329,18 +330,6 @@ class ChargeProfileLearner(
             band.dischargeSamples++
             band.updatedAtMs = sample.timestampMs
             return
-        }
-
-        // What the phone keeps for itself: input power minus the power entering the pack. Both
-        // figures are already known here, so this costs one subtraction per reading.
-        val voltFactor = sample.voltageMillivolts.takeIf { it > 0 }?.let {
-            if (it < 20) it.toDouble() else it / 1000.0
-        }
-        if (voltFactor != null && sample.powerMaxWatts > 0) {
-            loadModel = loadModel.observe(
-                chargerWatts = sample.powerMaxWatts.toDouble(),
-                netWatts = current / 1000.0 * voltFactor
-            )
         }
 
         val band = bands.getOrPut(ChargerBand.of(sample).key()) { MutableBand(ChargerBand.of(sample)) }

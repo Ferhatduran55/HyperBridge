@@ -58,12 +58,6 @@ object ChargingStateResolver {
     @Volatile
     var voltageModel: BatteryVoltageModel = BatteryVoltageModel.DEFAULT
 
-    /**
-     * What the phone itself draws while charging. Subtracted from the charger's rating so the
-     * estimate describes the power reaching the pack, not the power leaving the charger.
-     */
-    @Volatile
-    var loadModel: ChargingLoadModel = ChargingLoadModel.DEFAULT
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
     private const val STATUS_CHARGING = 2
     private const val STATUS_FULL = 5
@@ -123,16 +117,14 @@ object ChargingStateResolver {
                 negotiatedMaxWatts = negotiatedMax
             )
         } else null
-        // The charger's rating is an input figure, not a pack figure. Discounting the phone's own
-        // draw turns it into what the battery actually receives.
-        fun toPack(watts: Int?): Int? = watts?.let {
-            val net = loadModel.netWatts(it.toDouble()).roundToInt()
-            net.coerceAtLeast(1)
-        }
+        // Two honest figures, no derived "net" correction: in REAL_TIME the watts are the pack's
+        // own measured V × A (the same value the battery apps show); in MAX_NEGOTIATED they are
+        // the charger's negotiated rating. Subtracting a learned phone draw from the measured
+        // power double-counted the phone's consumption and crushed a ~37 W reading to ~9 W.
         val resolvedWatts = if (charging) {
             when (speedMode) {
-                ChargingSpeedMode.MAX_NEGOTIATED -> toPack(negotiatedMax ?: liveWatts)
-                ChargingSpeedMode.REAL_TIME -> toPack(liveWatts ?: negotiatedMax)
+                ChargingSpeedMode.MAX_NEGOTIATED -> negotiatedMax ?: liveWatts
+                ChargingSpeedMode.REAL_TIME -> liveWatts ?: negotiatedMax
             }
         } else null
         val remainingMillis = if (charging) {
@@ -245,9 +237,13 @@ object ChargingStateResolver {
     /**
      * BATTERY_PROPERTY_CURRENT_NOW is documented in microamps, but vendors disagree on both the
      * unit (some kernels report milliamps) and the sign while charging. Take the magnitude, try
-     * microamps first, fall back to milliamps, compensate for dual-cell packs when Xiaomi's
-     * negotiated max power indicates a high-wattage dual-cell charger, and drop anything that is
-     * not a believable charger.
+     * microamps first, fall back to milliamps, and drop anything that is not a believable charger.
+     *
+     * The power is the pack's own `V × A` — what the battery receives, which is also what the
+     * charging apps report. The negotiated rating is only used as an upper bound to discard a
+     * kernel glitch, never to scale a reading up: a reading is an honest measurement, and a
+     * guess-based doubling (or a "phone draw" subtracted from it) made the shown watts disagree
+     * with the battery apps by a factor of several.
      */
     fun watts(
         voltageMillivolts: Int,
@@ -257,17 +253,6 @@ object ChargingStateResolver {
         val volts = normalizedVolts(voltageMillivolts) ?: return null
         val amps = currentAmps(volts, currentNow) ?: return null
         var watts = volts * amps
-        if (
-            negotiatedMaxWatts != null &&
-            negotiatedMaxWatts >= 50 &&
-            volts in 3.0..4.65 &&
-            watts >= 4.0 &&
-            watts < negotiatedMaxWatts * 0.58 &&
-            watts * 2.0 <= negotiatedMaxWatts * 1.15
-        ) {
-            // Dual-cell Xiaomi battery reporting single-cell voltage (~3.8-4.5V) and per-cell current.
-            watts *= 2.0
-        }
         if (negotiatedMaxWatts != null && watts > negotiatedMaxWatts * 1.15) {
             watts = negotiatedMaxWatts.toDouble()
         }

@@ -190,7 +190,9 @@ class BatteryPercentEstimatorTest {
         // 5 minutes at 0.6 %/min is 3 whole points, so it must walk the window, not sit on .0.
         assertTrue("no movement at all: ${seen.distinct()}", seen.distinct().size >= 4)
         assertEquals(92.0, seen.first(), 0.05)
-        assertTrue("ran past the window: ${seen.max()}", seen.max() <= 92.9)
+        // The window now covers the whole percent, so it may reach 92.99 — but never 93.00,
+        // which would claim the next whole percent before Android reports it.
+        assertTrue("ran past the window: ${seen.max()}", seen.max() <= 92.0 + BatteryPercentEstimator.WINDOW)
         seen.zipWithNext().forEach { (a, b) -> assertTrue("went backwards: $a -> $b", b >= a) }
     }
 
@@ -294,6 +296,20 @@ class BatteryPercentEstimatorTest {
                 assertTrue("leapt ${a.second} -> ${b.second}", b.second - a.second <= 1.000_1 + 1e-9)
             }
         }
+    }
+
+    @Test
+    fun `the estimate flows through the whole percent instead of stopping at point nine`() {
+        // Reported: in the two-decimal mode the readout froze at `50.90` (and in one-decimal at
+        // `50.9`) until the system integer moved, because the window closed at raw + 0.9. The
+        // estimate must walk all the way to `50.99` before the integer changes.
+        val estimator = BatteryPercentEstimator()
+        val (values, _) = minutesOfCharging(estimator, raw = 50, fromMs = 0L, count = 40, currentMa = 2_000.0)
+        assertEquals(50.0, values.first(), 1e-9)
+        assertTrue("never passed .90: ${values.max()}", values.max() > 50.9)
+        assertEquals(50.99, values.max(), 1e-9)
+        assertTrue("claimed the next whole percent early: ${values.max()}", values.none { it >= 51.0 })
+        values.zipWithNext().forEach { (a, b) -> assertTrue("went backwards: $a -> $b", b >= a) }
     }
 
     @Test

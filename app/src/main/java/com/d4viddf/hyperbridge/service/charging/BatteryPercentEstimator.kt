@@ -83,12 +83,12 @@ data class PreciseBatteryReading(
  *    creeping between integer updates instead of freezing.
  *
  * The output is constrained to a window that **slides with time**: it starts at Android's whole
- * number and is allowed to run one point ahead of it, but only as far as the pack can physically
- * have moved since that reading was anchored (`rate · elapsed`, capped by [WINDOW]). A slow charge
- * therefore creeps through `92.1 → 92.2 → 92.3` while the system still reports `92`, and a fast one
- * cannot jump to `92.9` the instant it is plugged in. Every integer change re-anchors the window,
- * so the estimate can never disagree with Android's number by more than one point, and it never
- * runs backwards.
+ * number and is allowed to run through the whole percent (`92.00 … 92.99`, capped by [WINDOW]),
+ * limited only by how far the pack can physically have moved since that reading was anchored
+ * (`rate · elapsed`). A slow charge therefore creeps through `92.01 → 92.02 → 92.03` while the
+ * system still reports `92`, and it no longer freezes at `92.90` waiting for the integer to move.
+ * Every integer change re-anchors the window, so the estimate can never claim the next whole
+ * percent before Android does, and it never runs backwards.
  *
  * Platform-free on purpose (no `android.*` imports, monotonic time injected) so the fusion logic
  * is unit-testable on a plain JVM, exactly like [ChargingStateResolver].
@@ -425,8 +425,13 @@ class BatteryPercentEstimator {
         const val MIN_CAPACITY_MAH = BatteryConfiguration.MIN_CAPACITY_MAH
         const val MAX_CAPACITY_MAH = BatteryConfiguration.MAX_CAPACITY_MAH
 
-        /** How much of the next whole percent the estimate may anticipate. */
-        const val WINDOW = 0.9
+        /**
+         * How much of the next whole percent the estimate may anticipate: a full point, so the
+         * readout can flow through `x.00 … x.99` instead of the window closing at `x.90` while the
+         * system integer still says `x`. The estimator's own sliding guard (the rate times elapsed
+         * time) still keeps it from jumping ahead abruptly, and the next integer re-anchors it.
+         */
+        const val WINDOW = 0.999
 
 
         private const val COULOMB_MAX_DRIFT = 1.6
