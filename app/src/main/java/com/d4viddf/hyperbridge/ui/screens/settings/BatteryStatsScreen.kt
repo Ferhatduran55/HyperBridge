@@ -40,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,10 +59,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.d4viddf.hyperbridge.R
+import com.d4viddf.hyperbridge.data.AppPreferences
 import com.d4viddf.hyperbridge.data.battery.BatteryStatsRange
 import com.d4viddf.hyperbridge.data.battery.BatteryStatsRepository
 import com.d4viddf.hyperbridge.data.battery.BatteryStatsSnapshot
 import com.d4viddf.hyperbridge.data.db.AppDatabase
+import com.d4viddf.hyperbridge.models.ChargingPercentPrecision
 import com.d4viddf.hyperbridge.service.charging.BatteryFormat
 import com.d4viddf.hyperbridge.service.charging.BatterySession
 import com.d4viddf.hyperbridge.service.charging.ChargingIslandController
@@ -74,7 +77,7 @@ import java.text.DateFormat
 import java.util.Date
 
 /**
- * Battery statistics and the one-decimal state of charge.
+ * Battery statistics and the live state of charge.
  *
  * Everything on this screen comes from [BatteryStatsRepository]: the live block reads the last
  * recorded reading (or a fresh sample while the charging island service is running) and the
@@ -96,6 +99,10 @@ fun BatteryStatsScreen(onBack: () -> Unit) {
     var cleared by remember { mutableStateOf(false) }
     var liveState by remember { mutableStateOf(ChargingIslandController.lastLiveState) }
     var calibration by remember { mutableStateOf(ChargingIslandController.lastCalibrationProgress) }
+    val preferences = remember { AppPreferences(context) }
+    val percentPrecision by preferences.chargingPercentPrecisionFlow.collectAsState(
+        initial = ChargingPercentPrecision.DEFAULT
+    )
 
     // The listener publishes on its own cadence; a light tick keeps the live card honest while
     // the screen is visible without waking anything in the background.
@@ -147,7 +154,7 @@ fun BatteryStatsScreen(onBack: () -> Unit) {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            LiveReadingCard(liveState)
+            LiveReadingCard(liveState, percentPrecision)
             CalibrationStatusCard(calibration)
 
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -215,7 +222,10 @@ private fun EmptyStatsCard() {
  * running and still shows the last known reading right after opening the screen.
  */
 @Composable
-private fun LiveReadingCard(state: com.d4viddf.hyperbridge.service.charging.ChargingState?) {
+private fun LiveReadingCard(
+    state: com.d4viddf.hyperbridge.service.charging.ChargingState?,
+    percentPrecision: ChargingPercentPrecision = ChargingPercentPrecision.DEFAULT
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh),
         shape = RoundedCornerShape(24.dp),
@@ -236,10 +246,15 @@ private fun LiveReadingCard(state: com.d4viddf.hyperbridge.service.charging.Char
                     modifier = Modifier.weight(1f)
                 )
                 val percentText = state?.let {
-                    if (it.hasPrecisePercent) {
-                        stringResource(R.string.charging_stats_live_percent, BatteryFormat.percentOneDecimal(it.precisePercent))
-                    } else {
+                    // Mirrors the island: a decimal mode always keeps its decimals visible, the
+                    // integer mode shows the whole number Android reports.
+                    if (percentPrecision == ChargingPercentPrecision.INTEGER) {
                         stringResource(R.string.charging_stats_live_percent, it.percent.toString())
+                    } else {
+                        stringResource(
+                            R.string.charging_stats_live_percent,
+                            BatteryFormat.percentNumber(it.precisePercent, percentPrecision)
+                        )
                     }
                 } ?: "—"
                 Text(

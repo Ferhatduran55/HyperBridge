@@ -73,7 +73,7 @@ class ChargingIslandController(
     /** Platform power-model constants, read once; they are static for the life of the process. */
     private val powerProfileConstants: List<Pair<String, Int>> by lazy { readPowerProfileConstants(context) }
 
-    /** Fuses the coarse system percentage with the gauge counter into a one-decimal value. */
+    /** Fuses the coarse system percentage with the gauge counter into a fractional value. */
     private val estimator = BatteryPercentEstimator()
     private val statsRepository: BatteryStatsRepository by lazy {
         BatteryStatsRepository(AppDatabase.getDatabase(context).batteryStatsDao())
@@ -131,8 +131,6 @@ class ChargingIslandController(
         calibrationLearner.configuration = batteryConfig
         calibrationLearner.restore(preferences.getChargingLearnedProfileSync())
         ChargingStateResolver.voltageModel = modelFor(batteryConfig)
-        ChargingStateResolver.loadModel =
-            ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
         activeController = this
         estimator.learnedProfile = calibrationLearner.snapshot()
         design = preferences.getChargingDesignSync()
@@ -158,8 +156,6 @@ class ChargingIslandController(
                 // The voltage curve follows what this device has been measured to do, falling
                 // back to the generic shape only until the first anchors arrive.
                 ChargingStateResolver.voltageModel = modelFor(config)
-                ChargingStateResolver.loadModel =
-                    ChargingLoadModel.of(config, calibrationLearner.loadModel)
                 estimator.learnedProfile = calibrationLearner.snapshot()
                 refresh()
             }
@@ -280,7 +276,6 @@ class ChargingIslandController(
             estimator.learnedProfile = snapshot
             scope.launch { runCatching { preferences.setChargingLearnedProfile(snapshot) } }
             persistAnchorsIfNeeded()
-            refreshLoadModel()
         }
     }
 
@@ -299,15 +294,6 @@ class ChargingIslandController(
     }
 
     /** Persists the anchors once they are worth keeping, without waiting for a full charge. */
-    /**
-     * Publishes the learned charging draw to the resolver as soon as it is measured, so the watts
-     * shown and the rate mirror the split within a few readings rather than at the next restart.
-     */
-    private fun refreshLoadModel() {
-        val model = ChargingLoadModel.of(batteryConfig, calibrationLearner.loadModel)
-        ChargingStateResolver.loadModel = model
-    }
-
     private fun persistAnchorsIfNeeded() {
         val anchors = calibrationLearner.voltageAnchors
         if (!anchors.hasChargingFull && !anchors.hasRestingPair) return
@@ -662,7 +648,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state, design.decimalPercent))
+            .setContentText(translator.content(state, design.percentPrecision))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setDefaults(0)
@@ -709,7 +695,7 @@ class ChargingIslandController(
         val notification = NotificationCompat.Builder(context, BridgeNotificationChannels.ACTIVE)
             .setSmallIcon(R.drawable.ic_charging_bolt)
             .setContentTitle(translator.title(state))
-            .setContentText(translator.content(state, design.decimalPercent))
+            .setContentText(translator.content(state, design.percentPrecision))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setSilent(true)

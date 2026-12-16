@@ -1928,8 +1928,11 @@
     <string name="battery_setup_health">Pil sağlığı</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Ondalıklı yüzde</string>
-    <string name="charging_island_decimal_percent_desc">Tahmini pil seviyesini %72 yerine %72,4 olarak gösterir. Değer, pil sayacı ile şarj cihazının CC/CV eğrisinden birleştirilir; böylece Android\'in bildirdiği tam sayılar arasında akıcı biçimde ilerler.</string>
+    <string name="charging_island_decimal_percent">Yüzde ondalık basamakları</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Tahmini pil seviyesini %12 yerine %12,3 veya %12,34 olarak gösterir. Ondalık modlar ondalık kısmı daima görünür tutar; sistemin bildirdiği tam sayı temel olarak kalır.</string>
+    <string name="charging_decimal_integer" formatted="false">Tam sayı (%12)</string>
+    <string name="charging_decimal_one_place" formatted="false">Tek ondalık (%12,3)</string>
+    <string name="charging_decimal_two_places" formatted="false">İki ondalık (%12,34)</string>
     <string name="charging_island_stats">Pil istatistikleri</string>
     <string name="charging_island_stats_desc">Telefonun ne kadar enerji aldığını ve harcadığını göstermek için şarj ve deşarj oturumlarını kaydeder.</string>
     <string name="charging_plan_adaptive">Yüke uyum sağla</string>

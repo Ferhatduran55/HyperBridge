@@ -84,17 +84,19 @@ class XiaomiChargeRatesTest {
     }
 
     @Test
-    fun `an untrusted reading falls back to the system percentage`() {
+    fun `a low confidence reading still keeps its fraction for the decimal modes`() {
         val state = resolve(
             PreciseBatteryReading(
-                percent = 58.0,
+                percent = 57.4,
                 rawPercent = 57,
                 source = BatteryPercentEstimator.SOURCE_RAW,
                 confidence = 0.1,
                 direction = BatteryDirection.CHARGING
             )
         )
-        assertEquals(57.0, state.precisePercent, 1e-9)
+        // The confidence gate only affects diagnostics metadata; a decimal mode selected in
+        // settings must keep showing the fraction instead of falling back to a bare integer.
+        assertEquals(57.4, state.precisePercent, 1e-9)
         assertTrue(!state.hasPrecisePercent)
         assertEquals("", state.percentSource)
     }

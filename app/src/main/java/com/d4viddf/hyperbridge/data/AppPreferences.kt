@@ -509,8 +509,23 @@ class AppPreferences internal constructor(
                 ?: com.d4viddf.hyperbridge.models.ChargingSpeedMode.REAL_TIME
         }
 
-    val chargingDecimalPercentFlow: Flow<Boolean> =
-        dao.getSettingFlow(SettingsKeys.CHARGING_DECIMAL_PERCENT).map { it.toBoolean(true) }
+    /**
+     * Percentage rendering mode. The newer `charging_percent_precision` key wins; a device that
+     * only has the legacy on/off `charging_decimal_percent` toggle maps to one decimal (or the
+     * integer view when it was switched off), so upgrades do not reset the user's choice.
+     */
+    val chargingPercentPrecisionFlow: Flow<com.d4viddf.hyperbridge.models.ChargingPercentPrecision> =
+        combine(
+            dao.getSettingFlow(SettingsKeys.CHARGING_PERCENT_PRECISION),
+            dao.getSettingFlow(SettingsKeys.CHARGING_DECIMAL_PERCENT)
+        ) { precision, legacyDecimal ->
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.parse(precision)
+                ?: legacyDecimal?.toBooleanStrictOrNull()?.let { enabled ->
+                    if (enabled) com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+                    else com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+                }
+                ?: com.d4viddf.hyperbridge.models.ChargingPercentPrecision.DEFAULT
+        }
 
     val chargingStatsEnabledFlow: Flow<Boolean> =
         dao.getSettingFlow(SettingsKeys.CHARGING_STATS_ENABLED).map { it.toBoolean(true) }
@@ -534,14 +549,14 @@ class AppPreferences internal constructor(
             chargingRightDesignFlow,
             chargingExpandedProgressBarFlow,
             chargingSpeedModeFlow,
-            chargingDecimalPercentFlow
-        ) { left, right, showExpandedProgressBar, speedMode, decimalPercent ->
+            chargingPercentPrecisionFlow
+        ) { left, right, showExpandedProgressBar, speedMode, percentPrecision ->
             com.d4viddf.hyperbridge.models.ChargingDesignConfig(
                 left = left,
                 right = right,
                 showExpandedProgressBar = showExpandedProgressBar,
                 speedMode = speedMode,
-                decimalPercent = decimalPercent
+                percentPrecision = percentPrecision
             )
         }
 
@@ -557,8 +572,15 @@ class AppPreferences internal constructor(
     suspend fun setChargingSpeedMode(mode: com.d4viddf.hyperbridge.models.ChargingSpeedMode) =
         save(SettingsKeys.CHARGING_SPEED_MODE, mode.name)
 
+    suspend fun setChargingPercentPrecision(precision: com.d4viddf.hyperbridge.models.ChargingPercentPrecision) =
+        save(SettingsKeys.CHARGING_PERCENT_PRECISION, precision.name)
+
+    /** Legacy on/off toggle kept for old callers: on = one decimal, off = whole number. */
     suspend fun setChargingDecimalPercent(enabled: Boolean) =
-        save(SettingsKeys.CHARGING_DECIMAL_PERCENT, enabled.toString())
+        setChargingPercentPrecision(
+            if (enabled) com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+            else com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+        )
 
     suspend fun setChargingStatsEnabled(enabled: Boolean) =
         save(SettingsKeys.CHARGING_STATS_ENABLED, enabled.toString())
@@ -1249,7 +1271,16 @@ class AppPreferences internal constructor(
         memoryCache["charging_island_enabled"].toBoolean(false)
 
     fun getChargingDecimalPercentSync(): Boolean =
-        memoryCache[SettingsKeys.CHARGING_DECIMAL_PERCENT].toBoolean(true)
+        getChargingPercentPrecisionSync() != com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+
+    fun getChargingPercentPrecisionSync(): com.d4viddf.hyperbridge.models.ChargingPercentPrecision =
+        com.d4viddf.hyperbridge.models.ChargingPercentPrecision.parse(
+            memoryCache[SettingsKeys.CHARGING_PERCENT_PRECISION]
+        ) ?: when (memoryCache[SettingsKeys.CHARGING_DECIMAL_PERCENT]?.toBooleanStrictOrNull()) {
+            true -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+            false -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+            null -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.DEFAULT
+        }
 
     fun getChargingStatsEnabledSync(): Boolean =
         memoryCache[SettingsKeys.CHARGING_STATS_ENABLED].toBoolean(true)
@@ -1268,7 +1299,7 @@ class AppPreferences internal constructor(
             right = getChargingRightDesignSync(),
             showExpandedProgressBar = getChargingExpandedProgressBarSync(),
             speedMode = getChargingSpeedModeSync(),
-            decimalPercent = getChargingDecimalPercentSync()
+            percentPrecision = getChargingPercentPrecisionSync()
         )
 
     fun isVpnIslandEnabledSync(): Boolean = memoryCache["vpn_island_enabled"]?.toBoolean(true) ?: true

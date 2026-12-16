@@ -1924,8 +1924,11 @@
     <string name="battery_setup_health">Kesehatan baterai</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Persentase satu desimal</string>
-    <string name="charging_island_decimal_percent_desc">Menampilkan perkiraan level baterai sebagai 72,4% alih-alih 72%. Nilainya digabung dari penghitung baterai dan kurva CC/CV charger, sehingga bergerak mulus di antara bilangan bulat yang dilaporkan Android.</string>
+    <string name="charging_island_decimal_percent">Desimal persentase</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Menampilkan perkiraan level baterai sebagai 12,3% atau 12,34% alih-alih 12%. Mode desimal selalu menampilkan bagian desimalnya; bilangan bulat dari sistem tetap menjadi dasarnya.</string>
+    <string name="charging_decimal_integer" formatted="false">Bilangan bulat (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">Satu desimal (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">Dua desimal (12,34%)</string>
     <string name="charging_island_stats">Statistik baterai</string>
     <string name="charging_island_stats_desc">Merekam sesi pengisian dan pengosongan untuk menunjukkan berapa banyak energi yang diterima dan dipakai ponsel.</string>
     <string name="charging_plan_adaptive">Menyesuaikan beban</string>

@@ -1088,8 +1088,11 @@
     <string name="charging_speed_mode_title">Visualización de la velocidad de carga</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Porcentaje con un decimal</string>
-    <string name="charging_island_decimal_percent_desc">Muestra el nivel estimado de la batería como 72,4% en lugar de 72%. El valor se fusiona a partir del contador de la batería y de la curva CC/CV del cargador, así que se mueve con suavidad entre los números enteros que informa Android.</string>
+    <string name="charging_island_decimal_percent">Decimales del porcentaje</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Muestra el nivel estimado de la batería como 12,3% o 12,34% en lugar de 12%. Los modos decimales mantienen siempre visible su parte decimal; el número entero del sistema sigue siendo la base.</string>
+    <string name="charging_decimal_integer" formatted="false">Número entero (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">Un decimal (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">Dos decimales (12,34%)</string>
     <string name="charging_island_stats">Estadísticas de batería</string>
     <string name="charging_island_stats_desc">Registra las sesiones de carga y descarga para mostrar cuánta energía absorbe y consume el teléfono.</string>
     <string name="charging_plan_adaptive">Adaptarse a la carga</string>

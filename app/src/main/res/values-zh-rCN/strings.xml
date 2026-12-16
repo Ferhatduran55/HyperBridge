@@ -1988,8 +1988,11 @@
     <string name="battery_setup_health">电池健康度</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">一位小数百分比</string>
-    <string name="charging_island_decimal_percent_desc">将估算电量显示为 72.4% 而不是 72%。数值由电池计数器和充电器的 CC/CV 曲线融合而成，因此在 Android 报告的整数之间平滑移动。</string>
+    <string name="charging_island_decimal_percent">百分比小数位数</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">将估算电量显示为 12.3% 或 12.34%，而不是 12%。小数模式始终显示小数部分；系统报告的整数仍作为基准。</string>
+    <string name="charging_decimal_integer" formatted="false">整数 (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">一位小数 (12.3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">两位小数 (12.34%)</string>
     <string name="charging_island_stats">电池统计</string>
     <string name="charging_island_stats_desc">记录充电和放电会话，显示手机接收和消耗了多少能量。</string>
     <string name="charging_plan_adaptive">随负载调整</string>

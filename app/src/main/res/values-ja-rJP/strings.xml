@@ -645,8 +645,11 @@
     <string name="charging_speed_mode_title">充電速度の表示</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">小数第1位までの残量</string>
-    <string name="charging_island_decimal_percent_desc">推定バッテリー残量を 72% ではなく 72.4% として表示します。値はバッテリーのカウンターと充電器の CC/CV 曲線を融合したもので、Android が報告する整数の間を滑らかに動きます。</string>
+    <string name="charging_island_decimal_percent">パーセントの小数桁</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">推定バッテリー残量を 12% ではなく 12.3% や 12.34% として表示します。小数モードでは小数部分が常に表示され、システムの整数値が基準のままです。</string>
+    <string name="charging_decimal_integer" formatted="false">整数 (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">小数第 1 位 (12.3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">小数第 2 位 (12.34%)</string>
     <string name="charging_island_stats">バッテリー統計</string>
     <string name="charging_island_stats_desc">充電と放電のセッションを記録し、スマホが受け取るエネルギーと消費するエネルギーを表示します。</string>
     <string name="charging_plan_adaptive">負荷に合わせる</string>

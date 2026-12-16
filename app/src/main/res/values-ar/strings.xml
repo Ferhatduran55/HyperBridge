@@ -748,8 +748,11 @@ Hyper Bridge</string>
     <string name="charging_speed_mode_title">عرض سرعة الشحن</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">نسبة عشرية واحدة</string>
-    <string name="charging_island_decimal_percent_desc">يعرض مستوى البطارية التقديري بصيغة 72,4% بدلًا من 72%. تُدمج القيمة من عدّاد البطارية ومنحنى CC/CV للشاحن، لذا تتحرك بسلاسة بين الأعداد الصحيحة التي يبلّغ عنها Android.</string>
+    <string name="charging_island_decimal_percent">كسور النسبة المئوية</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">يعرض مستوى البطارية التقديري بصيغة 12,3% أو 12,34% بدلًا من 12%. تحتفظ أوضاع الكسور بجزئها العشري دائمًا، ويبقى العدد الصحيح الذي يبلّغ عنه النظام هو الأساس.</string>
+    <string name="charging_decimal_integer" formatted="false">عدد صحيح (12%)</string>
+    <string name="charging_decimal_one_place" formatted="false">خانة عشرية واحدة (12,3%)</string>
+    <string name="charging_decimal_two_places" formatted="false">خانتان عشريتان (12,34%)</string>
     <string name="charging_island_stats">إحصاءات البطارية</string>
     <string name="charging_island_stats_desc">يسجّل جلسات الشحن والتفريغ لعرض مقدار الطاقة التي يستقبلها الهاتف ويستهلكها.</string>
     <string name="charging_plan_adaptive">التكيّف مع الحمل</string>

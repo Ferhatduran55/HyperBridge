@@ -40,13 +40,13 @@ class BatteryPercentEstimatorTest {
     }
 
     @Test
-    fun `coulomb counter yields a one decimal value inside the whole percent`() {
+    fun `coulomb counter yields a two decimal value inside the whole percent`() {
         val estimator = BatteryPercentEstimator()
         estimator.update(sample(0, 57, counterUah = 2_850_000))
         // 2850 mAh of 5000 mAh = 57.0%; 2887 mAh = 57.74%
         val reading = estimator.update(sample(5_000, 57, counterUah = 2_887_000))!!
         assertEquals(BatteryPercentEstimator.SOURCE_COULOMB, reading.source)
-        assertEquals(57.7, reading.percent, 1e-9)
+        assertEquals(57.74, reading.percent, 1e-9)
         assertTrue(reading.confidence > 0.5)
     }
 
@@ -78,16 +78,16 @@ class BatteryPercentEstimatorTest {
         estimator.update(sample(0, 30, currentMa = 4_000.0, counterUah = null))
         val reading = estimator.update(sample(30_000, 30, currentMa = 4_000.0, counterUah = null))!!
         assertEquals(BatteryPercentEstimator.SOURCE_CURRENT, reading.source)
-        assertEquals(30.6, reading.percent, 0.06)
+        assertEquals(30.66, reading.percent, 0.01)
     }
 
     @Test
-    fun `the estimate is always truncated to one decimal`() {
+    fun `the estimate is always truncated to two decimals`() {
         val estimator = BatteryPercentEstimator()
         estimator.update(sample(0, 30, counterUah = 1_500_000))
         val reading = estimator.update(sample(10_000, 30, counterUah = 1_517_000))!!
-        // 1517/5000 = 30.34% -> 30.3, never 30.4
-        assertEquals(30.3, reading.percent, 1e-9)
+        // 1517/5000 = 30.34% -> kept to the hundredth so the two-decimal mode has digits to show
+        assertEquals(30.34, reading.percent, 1e-9)
         assertEquals("30.3", reading.formatted(java.util.Locale.US))
     }
 
@@ -190,7 +190,9 @@ class BatteryPercentEstimatorTest {
         // 5 minutes at 0.6 %/min is 3 whole points, so it must walk the window, not sit on .0.
         assertTrue("no movement at all: ${seen.distinct()}", seen.distinct().size >= 4)
         assertEquals(92.0, seen.first(), 0.05)
-        assertTrue("ran past the window: ${seen.max()}", seen.max() <= 92.9)
+        // The window now covers the whole percent, so it may reach 92.99 — but never 93.00,
+        // which would claim the next whole percent before Android reports it.
+        assertTrue("ran past the window: ${seen.max()}", seen.max() <= 92.0 + BatteryPercentEstimator.WINDOW)
         seen.zipWithNext().forEach { (a, b) -> assertTrue("went backwards: $a -> $b", b >= a) }
     }
 
@@ -294,6 +296,20 @@ class BatteryPercentEstimatorTest {
                 assertTrue("leapt ${a.second} -> ${b.second}", b.second - a.second <= 1.000_1 + 1e-9)
             }
         }
+    }
+
+    @Test
+    fun `the estimate flows through the whole percent instead of stopping at point nine`() {
+        // Reported: in the two-decimal mode the readout froze at `50.90` (and in one-decimal at
+        // `50.9`) until the system integer moved, because the window closed at raw + 0.9. The
+        // estimate must walk all the way to `50.99` before the integer changes.
+        val estimator = BatteryPercentEstimator()
+        val (values, _) = minutesOfCharging(estimator, raw = 50, fromMs = 0L, count = 40, currentMa = 2_000.0)
+        assertEquals(50.0, values.first(), 1e-9)
+        assertTrue("never passed .90: ${values.max()}", values.max() > 50.9)
+        assertEquals(50.99, values.max(), 1e-9)
+        assertTrue("claimed the next whole percent early: ${values.max()}", values.none { it >= 51.0 })
+        values.zipWithNext().forEach { (a, b) -> assertTrue("went backwards: $a -> $b", b >= a) }
     }
 
     @Test

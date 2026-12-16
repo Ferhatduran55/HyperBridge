@@ -1710,8 +1710,11 @@
     <string name="charging_speed_mode_title">Zobrazení rychlosti nabíjení</string>
     <string name="charging_island_percentage">%1$d%%</string>
     <string name="charging_island_percentage_decimal">%1$s%%</string>
-    <string name="charging_island_decimal_percent">Procento s jedním desetinným místem</string>
-    <string name="charging_island_decimal_percent_desc">Zobrazuje odhad stavu baterie jako 72,4 % místo 72 %. Hodnota vzniká spojením počítadla baterie a křivky CC/CV nabíječky, takže se plynule pohybuje mezi celými čísly, která hlásí Android.</string>
+    <string name="charging_island_decimal_percent">Desetinná místa procenta</string>
+    <string name="charging_island_decimal_percent_desc" formatted="false">Zobrazuje odhad stavu baterie jako 12,3 % nebo 12,34 % místo 12 %. Desetinné režimy vždy zobrazují i desetinnou část; celé číslo hlášené systémem zůstává základem.</string>
+    <string name="charging_decimal_integer" formatted="false">Celé číslo (12 %)</string>
+    <string name="charging_decimal_one_place" formatted="false">Jedno desetinné místo (12,3 %)</string>
+    <string name="charging_decimal_two_places" formatted="false">Dvě desetinná místa (12,34 %)</string>
     <string name="charging_island_stats">Statistiky baterie</string>
     <string name="charging_island_stats_desc">Zaznamenává nabíjení a vybíjení, aby ukázalo, kolik energie telefon přijme a spotřebuje.</string>
     <string name="charging_plan_adaptive">Přizpůsobit zátěži</string>

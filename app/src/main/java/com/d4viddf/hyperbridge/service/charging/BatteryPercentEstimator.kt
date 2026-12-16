@@ -33,8 +33,8 @@ data class BatterySample(
 enum class BatteryDirection { CHARGING, DISCHARGING }
 
 /**
- * Result of [BatteryPercentEstimator]: a one-decimal percentage plus how much the estimator
- * trusts it, so callers can degrade gracefully instead of showing a wild number.
+ * Result of [BatteryPercentEstimator]: a percentage kept to two decimals plus how much the
+ * estimator trusts it, so callers can show one or two decimals as configured.
  */
 data class PreciseBatteryReading(
     val percent: Double,
@@ -68,8 +68,8 @@ data class PreciseBatteryReading(
 }
 
 /**
- * Turns the coarse, whole-number battery readings HyperOS hands out into a one-decimal
- * percentage that follows the real pack state.
+ * Turns the coarse, whole-number battery readings HyperOS hands out into a fractional
+ * percentage (two decimals kept) that follows the real pack state.
  *
  * Three independent signals are fused, in order of trust:
  *
@@ -83,12 +83,12 @@ data class PreciseBatteryReading(
  *    creeping between integer updates instead of freezing.
  *
  * The output is constrained to a window that **slides with time**: it starts at Android's whole
- * number and is allowed to run one point ahead of it, but only as far as the pack can physically
- * have moved since that reading was anchored (`rate · elapsed`, capped by [WINDOW]). A slow charge
- * therefore creeps through `92.1 → 92.2 → 92.3` while the system still reports `92`, and a fast one
- * cannot jump to `92.9` the instant it is plugged in. Every integer change re-anchors the window,
- * so the estimate can never disagree with Android's number by more than one point, and it never
- * runs backwards.
+ * number and is allowed to run through the whole percent (`92.00 … 92.99`, capped by [WINDOW]),
+ * limited only by how far the pack can physically have moved since that reading was anchored
+ * (`rate · elapsed`). A slow charge therefore creeps through `92.01 → 92.02 → 92.03` while the
+ * system still reports `92`, and it no longer freezes at `92.90` waiting for the integer to move.
+ * Every integer change re-anchors the window, so the estimate can never claim the next whole
+ * percent before Android does, and it never runs backwards.
  *
  * Platform-free on purpose (no `android.*` imports, monotonic time injected) so the fusion logic
  * is unit-testable on a plain JVM, exactly like [ChargingStateResolver].
@@ -320,13 +320,15 @@ class BatteryPercentEstimator {
     }
 
     /**
-     * Cut, never round: a tenth is only shown once it is genuinely reached, so the readout can
-     * never claim a level the pack has not got to yet. The epsilon absorbs binary floating point
-     * (`92.05 * 10` is `920.4999…`), which would otherwise lose a tenth on exact boundaries.
+     * Cut, never round: a digit is only shown once it is genuinely reached, so the readout can
+     * never claim a level the pack has not got to yet. Two decimals are kept so the two-decimal
+     * display mode has real hundredths to show instead of a trailing zero. The epsilon absorbs
+     * binary floating point (`92.05 * 100` is `9204.9999…`), which would otherwise lose a digit
+     * on exact boundaries.
      */
-    private fun truncateToTenth(value: Double): Double {
+    private fun truncateToHundredth(value: Double): Double {
         val clamped = value.coerceIn(0.0, 100.0)
-        return floor(clamped * 10.0 + 0.000_1) / 10.0
+        return floor(clamped * 100.0 + 0.000_1) / 100.0
     }
 
     private fun integrate(previousUah: Int, currentUah: Int): Double? {
@@ -403,7 +405,7 @@ class BatteryPercentEstimator {
         confidence: Double,
         direction: BatteryDirection
     ) = PreciseBatteryReading(
-        percent = truncateToTenth(percent),
+        percent = truncateToHundredth(percent),
         rawPercent = raw,
         source = source,
         confidence = confidence,
@@ -423,8 +425,13 @@ class BatteryPercentEstimator {
         const val MIN_CAPACITY_MAH = BatteryConfiguration.MIN_CAPACITY_MAH
         const val MAX_CAPACITY_MAH = BatteryConfiguration.MAX_CAPACITY_MAH
 
-        /** How much of the next whole percent the estimate may anticipate. */
-        const val WINDOW = 0.9
+        /**
+         * How much of the next whole percent the estimate may anticipate: a full point, so the
+         * readout can flow through `x.00 … x.99` instead of the window closing at `x.90` while the
+         * system integer still says `x`. The estimator's own sliding guard (the rate times elapsed
+         * time) still keeps it from jumping ahead abruptly, and the next integer re-anchors it.
+         */
+        const val WINDOW = 0.999
 
 
         private const val COULOMB_MAX_DRIFT = 1.6
