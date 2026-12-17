@@ -101,6 +101,84 @@ class AppPreferencesCacheTest {
     }
 
     @Test
+    fun chargingDesignDefaultsAndPrecisionRoundTrip() {
+        // Defaults: whole-number view, statistics on, integer speed mode.
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER,
+            preferences.getChargingPercentPrecisionSync()
+        )
+        assertFalse(preferences.getChargingDecimalPercentSync())
+        assertTrue(preferences.getChargingStatsEnabledSync())
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER,
+            preferences.getChargingDesignSync().percentPrecision
+        )
+
+        // One decimal and two decimals survive a cache round-trip, which is what the service reads.
+        preferences.putInCacheForTesting(
+            SettingsKeys.CHARGING_PERCENT_PRECISION,
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL.name
+        )
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL,
+            preferences.getChargingDesignSync().percentPrecision
+        )
+        assertTrue(preferences.getChargingDecimalPercentSync())
+
+        preferences.putInCacheForTesting(
+            SettingsKeys.CHARGING_PERCENT_PRECISION,
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS.name
+        )
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS,
+            preferences.getChargingDesignSync().percentPrecision
+        )
+        assertTrue(preferences.getChargingDecimalPercentSync())
+
+        // A legacy install that only stored the old on/off toggle still maps onto the new modes.
+        preferences.removeFromCacheForTesting(SettingsKeys.CHARGING_PERCENT_PRECISION)
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_DECIMAL_PERCENT, "true")
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL,
+            preferences.getChargingPercentPrecisionSync()
+        )
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_DECIMAL_PERCENT, "false")
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER,
+            preferences.getChargingPercentPrecisionSync()
+        )
+        assertFalse(preferences.getChargingDecimalPercentSync())
+
+        // The precision key still wins over a stale legacy flag once both are present.
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_DECIMAL_PERCENT, "true")
+        preferences.putInCacheForTesting(
+            SettingsKeys.CHARGING_PERCENT_PRECISION,
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS.name
+        )
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.TWO_DECIMALS,
+            preferences.getChargingPercentPrecisionSync()
+        )
+
+        // Stats and speed toggles keep round-tripping through the cache.
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_STATS_ENABLED, "false")
+        assertFalse(preferences.getChargingStatsEnabledSync())
+        preferences.putInCacheForTesting(SettingsKeys.CHARGING_SPEED_MODE, "MAX_NEGOTIATED")
+        assertEquals(
+            com.d4viddf.hyperbridge.models.ChargingSpeedMode.MAX_NEGOTIATED,
+            preferences.getChargingDesignSync().speedMode
+        )
+    }
+
+    @Test
+    fun chargingIslandIsOffByDefaultAndReadsTheCachedFlag() {
+        assertFalse(preferences.getChargingIslandEnabledSync())
+
+        preferences.putInCacheForTesting("charging_island_enabled", "true")
+        assertTrue(preferences.getChargingIslandEnabledSync())
+    }
+
+    @Test
     fun isBlockedTermFastChecksBothAppSpecificAndGlobalTermsCaseInsensitively() {
         preferences.putInCacheForTesting(SettingsKeys.GLOBAL_BLOCKED_TERMS, "promo,discount")
         preferences.putInCacheForTesting("config_com.shopping.app_blocked", "sale,clearance")

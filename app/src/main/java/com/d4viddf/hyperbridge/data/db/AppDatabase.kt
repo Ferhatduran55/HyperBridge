@@ -12,15 +12,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AppSetting::class,
         TranslatorEntity::class,
         SourceAppEntity::class,
-        SourceValueEntity::class
+        SourceValueEntity::class,
+        BatterySessionEntity::class
     ],
-    version = 4,
+    version = 6,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun settingsDao(): SettingsDao
     abstract fun translatorDao(): TranslatorDao
     abstract fun sourceDao(): SourceDao
+    abstract fun batteryStatsDao(): BatteryStatsDao
 
     companion object {
         @Volatile
@@ -98,6 +100,43 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // v5 (battery statistics): per-session charge/discharge history behind the charging
+        // island's stats screen. Purely additive, so an upgrade keeps every preference intact.
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `battery_sessions` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `kind` TEXT NOT NULL,
+                        `startedAt` INTEGER NOT NULL,
+                        `endedAt` INTEGER NOT NULL,
+                        `startPercent` REAL NOT NULL,
+                        `endPercent` REAL NOT NULL,
+                        `peakPercent` REAL NOT NULL,
+                        `source` TEXT,
+                        `peakWatts` INTEGER,
+                        `capacityMah` INTEGER NOT NULL,
+                        `energyWh` REAL NOT NULL,
+                        `averageCurrentMa` REAL
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_battery_sessions_startedAt` ON `battery_sessions` (`startedAt`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_battery_sessions_kind` ON `battery_sessions` (`kind`)")
+            }
+        }
+
+        // v6 records the pack voltage each battery session was actually measured at, so the
+        // statistics screen reports real energy instead of assuming a voltage.
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE `battery_sessions` ADD COLUMN `averageVolts` REAL NOT NULL DEFAULT 0"
+                )
+            }
+        }
+
         fun getDatabase(context: Context): AppDatabase {
             val storageContext = context.createDeviceProtectedStorageContext()
             val dbName = "hyperbridge_db"
@@ -116,7 +155,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     dbName
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(false)
                     .build().also { INSTANCE = it }
             }

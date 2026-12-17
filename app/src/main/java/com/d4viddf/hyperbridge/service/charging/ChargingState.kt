@@ -14,10 +14,50 @@ data class ChargingState(
     val isCharging: Boolean,
     val source: ChargingSource,
     val watts: Int?,
-    val minutesToFull: Int?
-)
+    val minutesToFull: Int?,
+    /**
+     * Estimated state of charge (two decimals kept). [percent] stays the integer Android reports
+     * (what SystemUI and the progress rings use); this is the value the island text shows in its
+     * decimal modes (`ChargingDesignConfig.percentPrecision`). Always inside `[percent, percent+1]`.
+     */
+    val precisePercent: Double = percent.toDouble(),
+    /** Where [precisePercent] came from; see `BatteryPercentEstimator.SOURCE_*`. */
+    val percentSource: String = "",
+    /** 0..1 trust in [precisePercent]; shown as metadata, never used to hide the decimals. */
+    val percentConfidence: Double = 0.0,
+    /** Live rate in %/min, signed: positive while charging. 0 when unknown. */
+    val percentPerMinute: Double = 0.0,
+    /**
+     * Plugged in, but the pack is still emptying: the charger cannot keep up with the load
+     * (gaming, camera, hotspot). Xiaomi keeps reporting "charging" in this state, so the only
+     * reliable signal is a negative net current.
+     */
+    val isSupplyLimited: Boolean = false
+) {
+    /**
+     * Whole-number value for progress bars and rings. Truncated, not rounded: the fraction is
+     * never allowed to push a ring past the percentage the system itself reports.
+     */
+    val progressPercent: Int get() = precisePercent.coerceIn(0.0, 100.0).toInt().coerceIn(0, 100)
+
+    /**
+     * True when the estimate's confidence clears the trust threshold. Kept as diagnostics only:
+     * the decimal display modes show [precisePercent] regardless, because a decimal switched on in
+     * settings must always stay visible.
+     */
+    val hasPrecisePercent: Boolean get() = percentConfidence >= 0.35
+}
 
 object ChargingStateResolver {
+
+    /**
+     * What this device's own voltage behaviour has been observed to be. Used to sanity-check
+     * readings and to report a plausible pack voltage, never to manufacture one: a modelled
+     * voltage that is wrong for the hardware would corrupt every number derived from it.
+     */
+    @Volatile
+    var voltageModel: BatteryVoltageModel = BatteryVoltageModel.DEFAULT
+
     // android.os.BatteryManager constants, inlined so the resolver stays a plain-JVM unit.
     private const val STATUS_CHARGING = 2
     private const val STATUS_FULL = 5
@@ -28,6 +68,12 @@ object ChargingStateResolver {
     private const val MAX_PLAUSIBLE_WATTS = 250.0
     private const val MIN_SHOWN_WATTS = 1.0
     private const val MAX_PLAUSIBLE_CHARGE_TIME_MS = 10 * 3_600_000L
+
+    /** Below this confidence the reading is flagged as low trust in diagnostics metadata only. */
+    private const val MIN_DISPLAYED_CONFIDENCE = 0.35
+
+    /** Below this net current the charger is no longer winning: the phone is running off the pack. */
+    private const val SUPPLY_LIMITED_MA = 60
 
     /** Returns null when the phone is not on a charger. */
     fun resolve(
@@ -44,7 +90,9 @@ object ChargingStateResolver {
         maxChargingVoltageMicrovolts: Int = 0,
         chargeCounterMicroampHours: Int = 0,
         designCapacityMah: Int = 0,
-        speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME
+        speedMode: ChargingSpeedMode = ChargingSpeedMode.REAL_TIME,
+        /** Fused fractional reading from [BatteryPercentEstimator], when one is available. */
+        precise: PreciseBatteryReading? = null
     ): ChargingState? {
         if (plugged == 0) return null
         val percent = if (scale > 0) (level * 100f / scale).roundToInt().coerceIn(0, 100) else level.coerceIn(0, 100)
@@ -69,6 +117,10 @@ object ChargingStateResolver {
                 negotiatedMaxWatts = negotiatedMax
             )
         } else null
+        // Two honest figures, no derived "net" correction: in REAL_TIME the watts are the pack's
+        // own measured V × A (the same value the battery apps show); in MAX_NEGOTIATED they are
+        // the charger's negotiated rating. Subtracting a learned phone draw from the measured
+        // power double-counted the phone's consumption and crushed a ~37 W reading to ~9 W.
         val resolvedWatts = if (charging) {
             when (speedMode) {
                 ChargingSpeedMode.MAX_NEGOTIATED -> negotiatedMax ?: liveWatts
@@ -88,6 +140,14 @@ object ChargingStateResolver {
                 designCapacityMah = designCapacityMah
             )
         } else -1L
+        val trusted = precise?.takeIf { it.confidence >= MIN_DISPLAYED_CONFIDENCE }
+        // The estimator already slides inside the one-percent window, so its fraction is safe to
+        // show even when confidence is low: a decimal mode selected in settings must never fall
+        // back to a bare whole number. Never let a fused value disagree with the system reading by
+        // more than one point.
+        val precisePercent = precise?.percent
+            ?.coerceIn(percent.toDouble(), (percent + 1).coerceAtMost(100).toDouble())
+            ?: percent.toDouble()
         return ChargingState(
             percent = percent,
             isFull = isFull,
@@ -96,8 +156,54 @@ object ChargingStateResolver {
             watts = resolvedWatts,
             minutesToFull = remainingMillis
                 .takeIf { charging && it > 0 }
-                ?.let { ((it + 59_999) / 60_000).toInt().coerceAtLeast(1) }
+                ?.let { ((it + 59_999) / 60_000).toInt().coerceAtLeast(1) },
+            precisePercent = precisePercent,
+            percentSource = trusted?.source.orEmpty(),
+            percentConfidence = trusted?.confidence ?: 0.0,
+            percentPerMinute = if (charging) {
+                // Keep the rate consistent with the watts and ETA shown next to it.
+                livePercentPerMinute(
+                    watts = resolvedWatts,
+                    capacityMah = designCapacityMah,
+                    percent = percent,
+                    voltageMillivolts = voltageMillivolts,
+                    source = source,
+                    powerMaxWatts = powerMaxWatts,
+                    quickChargeType = quickChargeType
+                )
+            } else 0.0,
+            // Plugged in but the pack still empties: the charger is losing to the load. Xiaomi
+            // happily keeps reporting "charging" here, so the negative net current is the signal.
+            isSupplyLimited = plugged != 0 && (currentNow ?: 0) <= -SUPPLY_LIMITED_MA
         )
+    }
+
+    /**
+     * Percent per minute implied by the live charge power. Energy lands in the pack at
+     * `watts / cellVolts` mA, so `%/min = mA / capacity · 100 / 60`. Without a watt figure the
+     * Xiaomi CC/CV curve provides the same number.
+     */
+    fun livePercentPerMinute(
+        watts: Int?,
+        capacityMah: Int,
+        percent: Int,
+        voltageMillivolts: Int,
+        source: ChargingSource = ChargingSource.WIRED,
+        powerMaxWatts: Int = 0,
+        quickChargeType: Int = 0
+    ): Double {
+        val capacity = capacityMah.takeIf { it in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH } ?: 5_000
+        // Only a voltage the phone actually reported is used here. A modelled voltage would be a
+        // guess about this device's cells, and it is the whole reason an estimate can be badly
+        // wrong on hardware whose pack does not match the model. No reading, no voltage maths:
+        // the CC/CV curve below does not need one.
+        val measuredVolts = normalizedVolts(voltageMillivolts)
+        if (watts != null && watts > 0 && measuredVolts != null) {
+            val milliamps = watts * 1000.0 / measuredVolts
+            return milliamps / capacity * 100.0 / 60.0
+        }
+        return XiaomiChargeRates.forCharger(source, powerMaxWatts, quickChargeType)
+            .percentPerMinute(capacity, percent.toDouble())
     }
 
     /**
@@ -131,9 +237,13 @@ object ChargingStateResolver {
     /**
      * BATTERY_PROPERTY_CURRENT_NOW is documented in microamps, but vendors disagree on both the
      * unit (some kernels report milliamps) and the sign while charging. Take the magnitude, try
-     * microamps first, fall back to milliamps, compensate for dual-cell packs when Xiaomi's
-     * negotiated max power indicates a high-wattage dual-cell charger, and drop anything that is
-     * not a believable charger.
+     * microamps first, fall back to milliamps, and drop anything that is not a believable charger.
+     *
+     * The power is the pack's own `V × A` — what the battery receives, which is also what the
+     * charging apps report. The negotiated rating is only used as an upper bound to discard a
+     * kernel glitch, never to scale a reading up: a reading is an honest measurement, and a
+     * guess-based doubling (or a "phone draw" subtracted from it) made the shown watts disagree
+     * with the battery apps by a factor of several.
      */
     fun watts(
         voltageMillivolts: Int,
@@ -143,17 +253,6 @@ object ChargingStateResolver {
         val volts = normalizedVolts(voltageMillivolts) ?: return null
         val amps = currentAmps(volts, currentNow) ?: return null
         var watts = volts * amps
-        if (
-            negotiatedMaxWatts != null &&
-            negotiatedMaxWatts >= 50 &&
-            volts in 3.0..4.65 &&
-            watts >= 4.0 &&
-            watts < negotiatedMaxWatts * 0.58 &&
-            watts * 2.0 <= negotiatedMaxWatts * 1.15
-        ) {
-            // Dual-cell Xiaomi battery reporting single-cell voltage (~3.8-4.5V) and per-cell current.
-            watts *= 2.0
-        }
         if (negotiatedMaxWatts != null && watts > negotiatedMaxWatts * 1.15) {
             watts = negotiatedMaxWatts.toDouble()
         }
@@ -204,8 +303,10 @@ object ChargingStateResolver {
             quickChargeType = quickChargeType
         )
 
-        val volts = normalizedVolts(voltageMillivolts) ?: 4.0
-        val currentMa = currentAmps(volts, currentNow)?.times(1000.0)
+        // Only a measured voltage can turn current into watts; without one the profile curve
+        // above (or the system estimate) is used instead of inventing a voltage.
+        val volts = normalizedVolts(voltageMillivolts)
+        val currentMa = volts?.let { currentAmps(it, currentNow) }?.times(1000.0)
         val currentBasedRemainingMs = if (currentMa != null && currentMa >= 250.0) {
             val remainingMah = capacityMah * (remainingPercent / 100.0)
             val taperFactor = if (percent > 90) 1.35 else 1.20
@@ -245,10 +346,10 @@ object ChargingStateResolver {
         chargeCounterMicroampHours: Int,
         percent: Int
     ): Int {
-        if (designCapacityMah in 2_000..15_000) return designCapacityMah
+        if (designCapacityMah in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH) return designCapacityMah
         if (chargeCounterMicroampHours > 0 && percent >= 15) {
             val derived = ((chargeCounterMicroampHours / 1000.0) / (percent / 100.0)).roundToInt()
-            if (derived in 2_000..15_000) return derived
+            if (derived in BatteryConfiguration.MIN_CAPACITY_MAH..BatteryConfiguration.MAX_CAPACITY_MAH) return derived
         }
         return 5_000
     }
@@ -268,26 +369,21 @@ object ChargingStateResolver {
         powerMaxWatts: Int,
         quickChargeType: Int
     ): Long {
-        val (fastRateMa, cvRateMa) = when {
-            plugged and PLUGGED_WIRELESS != 0 -> when {
-                powerMaxWatts >= 50 -> 11_700 to 4_500
-                powerMaxWatts >= 30 -> 5_400 to 3_600
-                quickChargeType >= 1 || powerMaxWatts >= 15 -> 2_700 to 1_800
-                else -> 900 to 450
-            }
-            plugged == PLUGGED_USB && quickChargeType == 0 && powerMaxWatts <= 10 -> 1_300 to 450
-            else -> when {
-                powerMaxWatts in 140..250 -> 36_000 to 7_200
-                powerMaxWatts in 89..139 || quickChargeType >= 4 -> 14_400 to 7_200
-                quickChargeType == 3 || powerMaxWatts in 50..88 -> 9_000 to 5_400
-                quickChargeType == 2 || powerMaxWatts in 28..49 -> 4_500 to 2_700
-                quickChargeType == 1 || powerMaxWatts in 15..27 -> 3_600 to 1_800
-                else -> 1_800 to 900
-            }
+        // Rates live in XiaomiChargeRates so the estimators and the ETA cannot drift apart.
+        val source = when {
+            plugged and PLUGGED_WIRELESS != 0 -> ChargingSource.WIRELESS
+            plugged and PLUGGED_DOCK != 0 -> ChargingSource.DOCK
+            else -> ChargingSource.WIRED
         }
-        val minFullTimeMs = capacityMah.toLong() * 3_600_000L / fastRateMa
-        val maxFullTimeMs = capacityMah.toLong() * 3_600_000L / cvRateMa
-        val fullChargeDurationMs = if (percent > 90) {
+        val rates = if (plugged == PLUGGED_USB && quickChargeType == 0 && powerMaxWatts <= 10) {
+            // A plain USB port never quick-charges, whatever the charger advertises.
+            XiaomiChargeRates(1_300, 450)
+        } else {
+            XiaomiChargeRates.forCharger(source, powerMaxWatts, quickChargeType)
+        }
+        val minFullTimeMs = capacityMah.toLong() * 3_600_000L / rates.fastRateMa
+        val maxFullTimeMs = capacityMah.toLong() * 3_600_000L / rates.cvRateMa
+        val fullChargeDurationMs = if (percent > XiaomiChargeRates.CV_TAPER_START_PERCENT.toInt()) {
             maxFullTimeMs
         } else {
             (minFullTimeMs / 2) + (maxFullTimeMs / 2)

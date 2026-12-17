@@ -47,6 +47,9 @@ class AppPreferences internal constructor(
 
     private val memoryCache = ConcurrentHashMap<String, String>()
 
+    /** Scope for fire-and-forget writes that must not depend on a caller's coroutine. */
+    private val appScope = scope
+
     init {
         // --- MEMORY CACHE LOGIC ---
         scope.launch {
@@ -516,18 +519,54 @@ class AppPreferences internal constructor(
                 ?: com.d4viddf.hyperbridge.models.ChargingSpeedMode.REAL_TIME
         }
 
+    /**
+     * Percentage rendering mode. The newer `charging_percent_precision` key wins; a device that
+     * only has the legacy on/off `charging_decimal_percent` toggle maps to one decimal (or the
+     * integer view when it was switched off), so upgrades do not reset the user's choice.
+     */
+    val chargingPercentPrecisionFlow: Flow<com.d4viddf.hyperbridge.models.ChargingPercentPrecision> =
+        combine(
+            dao.getSettingFlow(SettingsKeys.CHARGING_PERCENT_PRECISION),
+            dao.getSettingFlow(SettingsKeys.CHARGING_DECIMAL_PERCENT)
+        ) { precision, legacyDecimal ->
+            com.d4viddf.hyperbridge.models.ChargingPercentPrecision.parse(precision)
+                ?: legacyDecimal?.toBooleanStrictOrNull()?.let { enabled ->
+                    if (enabled) com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+                    else com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+                }
+                ?: com.d4viddf.hyperbridge.models.ChargingPercentPrecision.DEFAULT
+        }
+
+    val chargingStatsEnabledFlow: Flow<Boolean> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_STATS_ENABLED).map { it.toBoolean(true) }
+
+    /**
+     * Self-calibration on/off. On by default: it only observes readings the island already has,
+     * and a learned curve strictly improves the estimate on this device.
+     */
+    val chargingCalibrationEnabledFlow: Flow<Boolean> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_CALIBRATION_ENABLED).map { it.toBoolean(true) }
+
+    /** Device-specific charge curve learned by [com.d4viddf.hyperbridge.service.charging.ChargeProfileLearner]. */
+    val chargingLearnedProfileFlow: Flow<com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_LEARNED_PROFILE).map {
+            com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.decode(it)
+        }
+
     val chargingDesignFlow: Flow<com.d4viddf.hyperbridge.models.ChargingDesignConfig> =
         combine(
             chargingLeftDesignFlow,
             chargingRightDesignFlow,
             chargingExpandedProgressBarFlow,
-            chargingSpeedModeFlow
-        ) { left, right, showExpandedProgressBar, speedMode ->
+            chargingSpeedModeFlow,
+            chargingPercentPrecisionFlow
+        ) { left, right, showExpandedProgressBar, speedMode, percentPrecision ->
             com.d4viddf.hyperbridge.models.ChargingDesignConfig(
                 left = left,
                 right = right,
                 showExpandedProgressBar = showExpandedProgressBar,
-                speedMode = speedMode
+                speedMode = speedMode,
+                percentPrecision = percentPrecision
             )
         }
 
@@ -542,6 +581,69 @@ class AppPreferences internal constructor(
 
     suspend fun setChargingSpeedMode(mode: com.d4viddf.hyperbridge.models.ChargingSpeedMode) =
         save(SettingsKeys.CHARGING_SPEED_MODE, mode.name)
+
+    suspend fun setChargingPercentPrecision(precision: com.d4viddf.hyperbridge.models.ChargingPercentPrecision) =
+        save(SettingsKeys.CHARGING_PERCENT_PRECISION, precision.name)
+
+    /** Legacy on/off toggle kept for old callers: on = one decimal, off = whole number. */
+    suspend fun setChargingDecimalPercent(enabled: Boolean) =
+        setChargingPercentPrecision(
+            if (enabled) com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+            else com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+        )
+
+    suspend fun setChargingStatsEnabled(enabled: Boolean) =
+        save(SettingsKeys.CHARGING_STATS_ENABLED, enabled.toString())
+
+    suspend fun setChargingCalibrationEnabled(enabled: Boolean) =
+        save(SettingsKeys.CHARGING_CALIBRATION_ENABLED, enabled.toString())
+
+    /** How often the charging island re-reads the battery (default: only when Android says so). */
+    val chargingPerformancePlanFlow: Flow<com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_PERFORMANCE_PLAN).map {
+            com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.fromName(it)
+        }
+
+    suspend fun setChargingPerformancePlan(plan: com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan) =
+        save(SettingsKeys.CHARGING_PERFORMANCE_PLAN, plan.name)
+
+    /** Battery facts the user confirmed on first run (capacity, cells, usage). */
+    val chargingBatteryConfigFlow: Flow<com.d4viddf.hyperbridge.service.charging.BatteryConfiguration> =
+        dao.getSettingFlow(SettingsKeys.CHARGING_BATTERY_CONFIG).map {
+            com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.decode(it)
+        }
+
+    /**
+     * Synchronous variant, for the moments where the next launch must not depend on a coroutine:
+     * dismissing the setup sheet is exactly that. The cache is updated immediately either way, so
+     * the decision is never lost even if the write is still in flight.
+     */
+    fun setChargingBatteryConfigNow(
+        config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration
+    ) {
+        val encoded = com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.encode(config)
+        memoryCache[SettingsKeys.CHARGING_BATTERY_CONFIG] = encoded
+        appScope.launch { runCatching { dao.insert(AppSetting(SettingsKeys.CHARGING_BATTERY_CONFIG, encoded)) } }
+    }
+
+    suspend fun setChargingBatteryConfig(config: com.d4viddf.hyperbridge.service.charging.BatteryConfiguration) =
+        save(
+            SettingsKeys.CHARGING_BATTERY_CONFIG,
+            com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.encode(config)
+        )
+
+    fun getChargingBatteryConfigSync(): com.d4viddf.hyperbridge.service.charging.BatteryConfiguration =
+        com.d4viddf.hyperbridge.service.charging.BatteryConfiguration.decode(
+            memoryCache[SettingsKeys.CHARGING_BATTERY_CONFIG]
+        )
+
+    fun getChargingPerformancePlanSync(): com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan =
+        com.d4viddf.hyperbridge.service.charging.ChargingPerformancePlan.fromName(
+            memoryCache[SettingsKeys.CHARGING_PERFORMANCE_PLAN]
+        )
+
+    suspend fun setChargingLearnedProfile(profile: com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile) =
+        save(SettingsKeys.CHARGING_LEARNED_PROFILE, profile.encode())
 
     // --- SYSTEM ISLAND: VPN ---
     val vpnDetectionModeFlow: Flow<com.d4viddf.hyperbridge.service.vpn.VpnDetectionMode> =
@@ -1175,12 +1277,39 @@ class AppPreferences internal constructor(
             runCatching { com.d4viddf.hyperbridge.models.ChargingSpeedMode.valueOf(it) }.getOrNull()
         } ?: com.d4viddf.hyperbridge.models.ChargingSpeedMode.REAL_TIME
 
+    fun getChargingIslandEnabledSync(): Boolean =
+        memoryCache["charging_island_enabled"].toBoolean(false)
+
+    fun getChargingDecimalPercentSync(): Boolean =
+        getChargingPercentPrecisionSync() != com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+
+    fun getChargingPercentPrecisionSync(): com.d4viddf.hyperbridge.models.ChargingPercentPrecision =
+        com.d4viddf.hyperbridge.models.ChargingPercentPrecision.parse(
+            memoryCache[SettingsKeys.CHARGING_PERCENT_PRECISION]
+        ) ?: when (memoryCache[SettingsKeys.CHARGING_DECIMAL_PERCENT]?.toBooleanStrictOrNull()) {
+            true -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.ONE_DECIMAL
+            false -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.INTEGER
+            null -> com.d4viddf.hyperbridge.models.ChargingPercentPrecision.DEFAULT
+        }
+
+    fun getChargingStatsEnabledSync(): Boolean =
+        memoryCache[SettingsKeys.CHARGING_STATS_ENABLED].toBoolean(true)
+
+    fun getChargingCalibrationEnabledSync(): Boolean =
+        memoryCache[SettingsKeys.CHARGING_CALIBRATION_ENABLED].toBoolean(true)
+
+    fun getChargingLearnedProfileSync(): com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile =
+        com.d4viddf.hyperbridge.service.charging.LearnedBatteryProfile.decode(
+            memoryCache[SettingsKeys.CHARGING_LEARNED_PROFILE]
+        )
+
     fun getChargingDesignSync(): com.d4viddf.hyperbridge.models.ChargingDesignConfig =
         com.d4viddf.hyperbridge.models.ChargingDesignConfig(
             left = getChargingLeftDesignSync(),
             right = getChargingRightDesignSync(),
             showExpandedProgressBar = getChargingExpandedProgressBarSync(),
-            speedMode = getChargingSpeedModeSync()
+            speedMode = getChargingSpeedModeSync(),
+            percentPrecision = getChargingPercentPrecisionSync()
         )
 
     fun isVpnIslandEnabledSync(): Boolean = memoryCache["vpn_island_enabled"]?.toBoolean(true) ?: true

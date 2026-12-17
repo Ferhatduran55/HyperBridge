@@ -121,16 +121,43 @@ class ChargingStateResolverTest {
     }
 
     @Test
-    fun `real time speed mode compensates for dual-cell battery on high wattage Xiaomi charger`() {
-        // 4.1V single-cell * 7.5A per-cell = 30.75W single cell -> ~61W dual-cell pack on 67W charger
+    fun `real time watts are the measured pack power, never doubled on a cell guess`() {
+        // Reported: the island showed 9 W while the battery app read ~37 W (9054 mA x 4094 mV).
+        // Real-time watts must be exactly V x A of the pack: no dual-cell doubling, and no
+        // "phone draw" subtracted from a value that is already what enters the battery.
         val state = resolve(
+            voltage = 4094,
+            current = 9_054_000,
+            powerMaxWatts = 67,
+            quickChargeType = 3,
+            speedMode = ChargingSpeedMode.REAL_TIME
+        )!!
+        assertEquals(37, state.watts)
+
+        // 4.1 V x 7.5 A = 30.75 W: the reading is reported as it is, not multiplied by two because
+        // the charger happens to be rated 67 W.
+        val half = resolve(
             voltage = 4100,
             current = 7_500_000,
             powerMaxWatts = 67,
             quickChargeType = 3,
             speedMode = ChargingSpeedMode.REAL_TIME
         )!!
-        assertEquals(61, state.watts)
+        assertEquals(31, half.watts)
+    }
+
+    @Test
+    fun `real time watts are not discounted below the measured value`() {
+        // The live figure is what the pack receives; a learned/assumed phone draw must not be
+        // subtracted from it (that is what turned 37 W into 9 W on the user's phone).
+        val state = resolve(
+            voltage = 4200,
+            current = 4_000_000,
+            powerMaxWatts = 67,
+            quickChargeType = 3,
+            speedMode = ChargingSpeedMode.REAL_TIME
+        )!!
+        assertEquals(17, state.watts)
     }
 
     @Test
